@@ -153,6 +153,8 @@ settings of Asustor Control (LCD, LEDs and buttons, button scripts, bay order, t
 add-on), stops that plugin's services and removes it, so the two never run side by side. The
 settings folder `/boot/config/plugins/asustor-control/` and the behaviour log in
 `/mnt/user/appdata/asustor-control/` stay as they were; delete them when you no longer need them.
+The move runs once. If the package cannot be downloaded, nothing is moved and Asustor Control keeps
+running.
 
 ## Build from source
 

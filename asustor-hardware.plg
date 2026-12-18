@@ -7,7 +7,7 @@
   <!ENTITY pluginURL "&gitURL;/asustor-hardware.plg">
   <!ENTITY pkg       "asustor-hardware-&version;-x86_64-1.txz">
   <!ENTITY pkgURL    "&gitURL;/packages/&pkg;">
-  <!ENTITY md5       "102488c7611c420772e8bf5d1d469dfd">
+  <!ENTITY md5       "f263823d6d913ff960fe49b257b97686">
 ]>
 <!-- Asustor Hardware: LCD, front-panel LEDs/buttons and hardware monitoring for Asustor NAS units running Unraid.
      Before 2026.12.18b this plugin was Asustor Control (asustor-control); installing it moves that one's settings over
@@ -21,7 +21,7 @@
 <CHANGES>
 ###2026.12.18b
 - Asustor Control is now Asustor Hardware, from its own repository: https://github.com/luuvasara/unraid-asustor-hardware. What the plugin does is unchanged; the page is under Utilities, Asustor Hardware.
-- Installing it on a server with Asustor Control moves that plugin's settings over once (LCD, LEDs and buttons, button scripts, bay order, Main page labels, the cached LED/button add-on), stops its services and removes it with its own remove script, so only one set of daemons runs. The History chart and the Action Log go on where they were.
+- Installing it on a server with Asustor Control moves that plugin's settings over once (LCD, LEDs and buttons, button scripts, bay order, Main page labels, the cached LED/button add-on), stops its services and removes it with Unraid's plugin remove (by hand if that fails), so only one set of daemons runs. The History chart and the Action Log go on where they were.
 - The behaviour log is now written to /mnt/user/appdata/asustor-hardware/hwlog. The log of Asustor Control in /mnt/user/appdata/asustor-control stays where it is and is no longer pruned; delete it when you no longer need it.
 - Notifications and reports name Asustor Hardware; a hardware report goes to the issues of the new repository.
 - Main page: the bay label's tooltip says what it is and where it comes from, ex. "Bay 2 of Asustor AS6706T" and "Shown by the Asustor Hardware plugin", plus a line while the bay order is not confirmed; it shows at every pointer position, also in Firefox. A screen reader is given the same text in place of the label.
@@ -259,6 +259,15 @@ for f in /boot/config/plugins/&name;/&name;-*-x86_64-1.txz; do
 done
 exit 0
 </INLINE>
+</FILE>
+
+<!--
+The package is fetched and its MD5 checked here, before anything of Asustor Control is touched: a failed download
+stops the install with the old plugin still running. The install entry further down finds the file in place.
+-->
+<FILE Name="/boot/config/plugins/&name;/&pkg;">
+<URL>&pkgURL;</URL>
+<MD5>&md5;</MD5>
 </FILE>
 
 <!--

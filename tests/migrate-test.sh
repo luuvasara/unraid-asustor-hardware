@@ -21,6 +21,18 @@ open(sys.argv[2], 'w').write(''.join(n.data for n in blocks[0].getElementsByTagN
 PY
 [ -s "$W/migrate.sh" ] && bash -n "$W/migrate.sh" && ok "migration block found in the .plg and parses" || { bad "migration block"; exit 1; }
 
+# the package is downloaded and MD5-checked by a FILE entry before the migration block, so a failed download leaves
+# Asustor Control in place (Unraid's plugin command handles FILE entries strictly in order)
+python3 -I - "$PLG" <<'PY3' && ok "package fetched and MD5-checked before the migration block" || bad "no download-only package entry before the migration block"
+import sys, xml.dom.minidom as m
+fs = m.parse(sys.argv[1]).getElementsByTagName('FILE')
+def inline(f): return ''.join(n.data for i in f.getElementsByTagName('INLINE') for n in i.childNodes)
+mig = [k for k, f in enumerate(fs) if 'O=asustor-control' in inline(f)][0]
+dl = [k for k, f in enumerate(fs) if f.getAttribute('Name').endswith('&pkg;') or f.getAttribute('Name').endswith('-x86_64-1.txz')]
+dl = [k for k in dl if not fs[k].getAttribute('Run') and fs[k].getElementsByTagName('URL') and fs[k].getElementsByTagName('MD5')]
+sys.exit(0 if dl and min(dl) < mig else 1)
+PY3
+
 # stand-ins: every call is written to $CALLS; PLUGIN_FAIL=1 makes plugin remove fail without doing anything
 mkdir -p "$W/bin"
 cat >"$W/bin/plugin" <<'SH'
@@ -42,7 +54,9 @@ SH
 cat >"$W/bin/cp" <<'SH'
 #!/bin/bash
 for a in "$@"; do case $a in *"${CP_FAIL_ON:-/nonexistent/}"*) echo "cp: write error" >&2; exit 1 ;; esac; done
-exec /bin/cp "$@"
+/bin/cp "$@" || exit
+for a in "$@"; do case $a in *"${CP_CORRUPT_ON:-/nonexistent/}"*) last=${*: -1}; [ -f "$last" ] && echo corrupt >>"$last" ;; esac; done
+exit 0
 SH
 chmod +x "$W/bin/"*
 
@@ -119,10 +133,44 @@ rc=$(run "$R7" CP_FAIL_ON=lcd.ini)
   && [ "$B7" = "$(sums "$R7" | grep -v "/plugins/$N/")" ] && [ -z "$(ls -A "$R7/boot/config/plugins/$N")" ] && [ -L "$R7/var/log/plugins/$O.plg" ] \
   && ok "failed copy: exit 1, old plugin running and untouched (not stopped), nothing half-copied, no marker" || bad "failed copy: rc=$rc $(cat "$W/out") | $(tr '\n' '|' <"$W/calls") | $(ls -A "$R7/boot/config/plugins/$N")"
 
+# 7b. a copy that succeeds but differs (the diff -r half of the guard): same outcome as a failed copy
+R7b=$W/r7b; mkold "$R7b"; : >"$W/calls"; B7b=$(sums "$R7b")
+rc=$(run "$R7b" CP_CORRUPT_ON=leds.cfg)
+[ "$rc" = 1 ] && grep -q 'ERROR: copying .*leds.cfg.* failed' "$W/out" && [ ! -s "$W/calls" ] && [ "$B7b" = "$(sums "$R7b" | grep -v "/plugins/$N/")" ] \
+  && [ -z "$(ls -A "$R7b/boot/config/plugins/$N")" ] && ok "copy that differs from its source: exit 1, nothing stopped or left" || bad "corrupt copy: rc=$rc $(cat "$W/out") | $(ls -A "$R7b/boot/config/plugins/$N")"
+
 # 8. old settings folder only (the plugin was removed earlier): settings copied once, nothing removed
 R8=$W/r8; mkdir -p "$R8/boot/config/plugins/$O"; printf 'kmods=no\n' >"$R8/boot/config/plugins/$O/leds.cfg"; : >"$W/calls"
 rc=$(run "$R8"); [ "$rc" = 0 ] && cmp -s "$R8/boot/config/plugins/$O/leds.cfg" "$R8/boot/config/plugins/$N/leds.cfg" && [ ! -s "$W/calls" ] && [ -s "$R8/boot/config/plugins/$N/.migrated-from-$O" ] \
   && ok "settings folder only: copied, nothing stopped or removed" || bad "settings only: rc=$rc $(cat "$W/out")"
+
+# 9. post-install: the LED/button add-on is loaded again from the copied cache only after a move and only when on.
+# The block's paths are absolute; they are pointed into a fake root here, the logic is the .plg's own.
+python3 -I - "$PLG" "$W/post.sh" <<'PY2' || bad "post-install: the kmods reload block (if [ -f /var/run/asustor-hardware/migrated ] ... fi) is not in the .plg"
+import sys, re, xml.dom.minidom as m
+d = m.parse(sys.argv[1])
+t = [''.join(n.data for i in f.getElementsByTagName('INLINE') for n in i.childNodes) for f in d.getElementsByTagName('FILE')]
+t = [x for x in t if 'asustor-kmods load' in x]
+if len(t) != 1: sys.exit('expected one post-install block with asustor-kmods load, found %d' % len(t))
+blk = re.search(r'^if \[ -f /var/run/asustor-hardware/migrated \].*?^fi$', t[0], re.S | re.M)
+if not blk: sys.exit('kmods reload block not found')
+b = blk.group(0).replace('/usr/local/bin/asustor-kmods', '"$R"/bin/asustor-kmods').replace('/var/run/', '"$R"/var/run/').replace('/boot/', '"$R"/boot/')
+open(sys.argv[2], 'w').write(b + '\n')
+PY2
+if [ -s "$W/post.sh" ] && bash -n "$W/post.sh"; then
+  post() {  # post <kmods line or ""> <note yes|no>: prints whether the add-on loader ran
+    local r=$W/p$RANDOM; mkdir -p "$r/bin" "$r/var/run/$N" "$r/boot/config/plugins/$N"
+    printf '#!/bin/bash\necho "kmods $*" >>"%s/kcalls"\n' "$r" >"$r/bin/asustor-kmods"; chmod +x "$r/bin/asustor-kmods"
+    [ -n "$1" ] && printf 'leds_enabled=yes\n%s\n' "$1" >"$r/boot/config/plugins/$N/leds.cfg"
+    [ "$2" = yes ] && echo note >"$r/var/run/$N/migrated"
+    R=$r bash "$W/post.sh" >/dev/null 2>&1; [ -s "$r/kcalls" ] && cat "$r/kcalls" || echo none
+  }
+  [ "$(post 'kmods=yes' yes)" = "kmods load" ] && ok "post-install after a move, kmods=yes: add-on loaded again" || bad "post-install kmods=yes + note"
+  [ "$(post 'kmods="yes"' yes)" = "kmods load" ] && ok "post-install after a move, kmods=\"yes\": add-on loaded again" || bad "post-install quoted yes"
+  [ "$(post 'kmods=no' yes)" = none ] && ok "post-install after a move, kmods=no: add-on left alone" || bad "post-install kmods=no"
+  [ "$(post '' yes)" = none ] && ok "post-install after a move, no leds.cfg: add-on left alone" || bad "post-install no leds.cfg"
+  [ "$(post 'kmods=yes' no)" = none ] && ok "post-install without a move: add-on left to the rc script" || bad "post-install without note"
+else bad "post-install kmods block not extracted"; fi
 
 [ $fail = 0 ] && echo "migrate-test: all passed" || echo "migrate-test: FAILED"
 exit $fail

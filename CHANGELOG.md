@@ -4,7 +4,7 @@ Copied by the build from the <CHANGES> block of asustor-hardware.plg; edit the .
 
 ## 2026.12.18b
 - Asustor Control is now Asustor Hardware, from its own repository: https://github.com/luuvasara/unraid-asustor-hardware. What the plugin does is unchanged; the page is under Utilities, Asustor Hardware.
-- Installing it on a server with Asustor Control moves that plugin's settings over once (LCD, LEDs and buttons, button scripts, bay order, Main page labels, the cached LED/button add-on), stops its services and removes it with its own remove script, so only one set of daemons runs. The History chart and the Action Log go on where they were.
+- Installing it on a server with Asustor Control moves that plugin's settings over once (LCD, LEDs and buttons, button scripts, bay order, Main page labels, the cached LED/button add-on), stops its services and removes it with Unraid's plugin remove (by hand if that fails), so only one set of daemons runs. The History chart and the Action Log go on where they were.
 - The behaviour log is now written to /mnt/user/appdata/asustor-hardware/hwlog. The log of Asustor Control in /mnt/user/appdata/asustor-control stays where it is and is no longer pruned; delete it when you no longer need it.
 - Notifications and reports name Asustor Hardware; a hardware report goes to the issues of the new repository.
 - Main page: the bay label's tooltip says what it is and where it comes from, ex. "Bay 2 of Asustor AS6706T" and "Shown by the Asustor Hardware plugin", plus a line while the bay order is not confirmed; it shows at every pointer position, also in Firefox. A screen reader is given the same text in place of the label.
