@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline analysis of the asustor-control behaviour log (docs/hwlog-format.md).
+"""Offline analysis of the asustor-hardware behaviour log (docs/hwlog-format.md).
 
 Answers: does the CPU ever approach throttling; which drives pull the fan and
 how fast do they recover; what PWM the system idles at and for how long.

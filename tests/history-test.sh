@@ -7,12 +7,12 @@
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PHP=${PHP:-php}
-P=$HERE/src/usr/local/emhttp/plugins/asustor-control
+P=$HERE/src/usr/local/emhttp/plugins/asustor-hardware
 W=$HERE/tests/.work/history
-rm -rf "$W"; mkdir -p "$W/root/var/local/emhttp/plugins/asustor-control"
+rm -rf "$W"; mkdir -p "$W/root/var/local/emhttp/plugins/asustor-hardware"
 cp -r "$P" "$W/plug"; mkdir -p "$W/plug/kit"; cp "$HERE"/kit/runtime/drivemap/*.php "$W/plug/kit/"
 fail=0; ok() { echo "ok   $*"; }; bad() { echo "FAIL $*"; fail=1; }
-CSV=$W/root/var/local/emhttp/plugins/asustor-control/hwmon-history.csv
+CSV=$W/root/var/local/emhttp/plugins/asustor-hardware/hwmon-history.csv
 now=$(date +%s)
 ask() { DRIVEMAP_ROOT=$W/root "$PHP" -r '$_SERVER["REQUEST_METHOD"]="POST"; $_POST=["action"=>"history","range"=>"3600"]; require $argv[1];' "$W/plug/include/history.php" 2>&1; }
 col() { "$PHP" -r '$j = json_decode($argv[1], true); echo is_array($j) && ($j["ok"] ?? false) === true ? json_encode($j[$argv[2]]) : "NOT OK: " . substr($argv[1], 0, 200);' "$1" "$2"; }

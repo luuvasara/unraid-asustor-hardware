@@ -1,4 +1,4 @@
-// js-failure-test.js - js/asustor-control.js shows a failed request next to the control that sent it and runs no success
+// js-failure-test.js - js/asustor-hardware.js shows a failed request next to the control that sent it and runs no success
 // step for it (2026.12.11). Before, no caller of post() handled a failure: ex. "Installing..." stayed for ever.
 // Runs the page script in node with a small stand-in for jQuery (only what the script calls) whose $.post answers the
 // way jQuery does: a thenable that rejects with the jqXHR (status, statusText) or resolves with the parsed JSON.
@@ -7,7 +7,7 @@
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
-const SRC = path.join(__dirname, '../src/usr/local/emhttp/plugins/asustor-control/js/asustor-control.js');
+const SRC = path.join(__dirname, '../src/usr/local/emhttp/plugins/asustor-hardware/js/asustor-hardware.js');
 
 let fail = 0;
 const ok = (m) => console.log('ok   ' + m);

@@ -11,9 +11,9 @@ TZ=$(sed -n 's/^timeZone="\(.*\)"/\1/p' "$R/boot/config/ident.cfg" 2>/dev/null |
 [ -n "$TZ" ] && [ ! -f "/usr/share/zoneinfo/$TZ" ] && TZ="${TZ/Kiev/Kyiv}"
 export TZ="${TZ:-UTC}"
 
-CONFIG="$R/boot/config/plugins/asustor-control/lcd.ini"
+CONFIG="$R/boot/config/plugins/asustor-hardware/lcd.ini"
 PIDFILE="$R/var/run/asustor-lcd.pid"
-STATE="$R/var/local/emhttp/plugins/asustor-control/lcd.json"
+STATE="$R/var/local/emhttp/plugins/asustor-hardware/lcd.json"
 
 MSG_COMMAND=240     # 0xF0
 FUNC_FLUSH=0        # 0x00

@@ -5,7 +5,7 @@
 # endpoint is replaced by a stub), so nothing reads this machine's hardware. Then the endpoints (history, report, the Main page
 # labels), and the same pages on another board (no drawing, no labels, said so). OUT=<dir> keeps the screenshots.
 set -uo pipefail
-HERE=$(cd "$(dirname "$0")/.." && pwd); NAME=asustor-control
+HERE=$(cd "$(dirname "$0")/.." && pwd); NAME=asustor-hardware
 OUT=${OUT:-$HERE/tests/.work/shots}; mkdir -p "$OUT"
 # shellcheck disable=SC1091
 . "$HERE/kit/render/render-lib.sh"
@@ -19,7 +19,7 @@ printf '#!/bin/sh\necho %s\n' "$VER" >"$W/bin/plugin"; chmod 755 "$W/bin/plugin"
 python3 -I "$HERE/tests/harness/mkfixture.py" "$W/fx" >/dev/null
 K=$HERE/tests/.work/server-r; bash "$HERE/tests/mkserver.sh" "$K" || { bad fixture; exit 1; }
 export PATH="$W/bin:$PATH" DRIVEMAP_ROOT=$K AC_SYS=$K/sys AC_PROC=$K/proc AC_ETC=$K/etc AC_KERNEL=6.18.58-Unraid AC_BIN_LSPCI=$K/bin/lspci AC_BIN_LSUSB=$K/bin/lsusb AC_BIN_DMESG=$K/bin/dmesg
-TABS="Overview=AsustorControlOverview,LCD=AsustorControlLcd,LEDs and Buttons=AsustorControlLeds,History=AsustorControlHistory,Hardware=AsustorControlHardware,Report=AsustorControlReport,About=AsustorControlAbout"
+TABS="Overview=AsustorHardwareOverview,LCD=AsustorHardwareLcd,LEDs and Buttons=AsustorHardwareLeds,History=AsustorHardwareHistory,Hardware=AsustorHardwareHardware,Report=AsustorHardwareReport,About=AsustorHardwareAbout"
 stub() {   # the LCD/LED daemons' answers: the ajax endpoint replaced by a stub on made-up fixtures
   cat >"$1/plugins/$NAME/include/ajax.php" <<PHP
 <?php
@@ -45,7 +45,7 @@ for theme in black white gray azure; do
   grep -q 'id="cfg-sleep-blink"' "$D" && grep -q 'slow blink: disk spun down' "$D" && [ "$(grep -o '</span> blinks on I/O</td>' "$D" | wc -l)" = 5 ] && ok "$theme: LEDs and Buttons: Sleep blink setting; the spun-down bay says slow blink, the other five blink on I/O" || bad "$theme: sleep blink"
   grep -q 'id="ac-history"' "$D" && grep -q 'class="uplot' "$D" && grep -q 'Hottest drive (°C)' "$D" && ok "$theme: History: graphs and table" || bad "$theme: history"
   grep -q 'ASMedia ASM1166' "$D" && grep -q 'port 1 (ata1)' "$D" && grep -q 'The CPU has no idle states' "$D" && grep -q 'Phoenix Technologies Ltd. V9.99' "$D" && ok "$theme: Hardware: controller, ports, known issues, BIOS" || bad "$theme: hardware"
-  grep -q 'Report unsupported hardware' "$D" && grep -q "$VER" "$D" && grep -q 'Asustor Control is by the Asustor Control project' "$D" && grep -q 'General Public License' "$D" && ok "$theme: Report and About" || bad "$theme: report/about"
+  grep -q 'Report unsupported hardware' "$D" && grep -q "$VER" "$D" && grep -q 'Asustor Hardware is by luuvasara' "$D" && grep -q 'General Public License' "$D" && ok "$theme: Report and About" || bad "$theme: report/about"
   if grep -m 5 -E "PHP (Warning|Fatal|Parse|Notice|Deprecated)" "$web.log"; then bad "$theme: PHP errors"; fi
 done
 port=$(cat "$W/port-black"); E=http://127.0.0.1:$port/plugins/$NAME
@@ -55,10 +55,10 @@ port=$(cat "$W/port-black"); E=http://127.0.0.1:$port/plugins/$NAME
 H=$(curl -s -d action=history -d range=3600 "$E/include/history.php")
 php -r '$j = json_decode($argv[1], true); exit($j["ok"] && ($n = count($j["t"])) > 0 && ($late = intdiv($j["now"] - end($j["t"]), 30)) < 40 && $n >= 119 - $late && $n <= 121 - $late && max($j["drv"]) === 57 && $j["warn"] === 45 && max($j["pwm"]) > 52 ? 0 : 1);' "$H" && ok "history endpoint: 1 h of 30 s samples, the ramp, Unraid's warning line" || bad "history: $(head -c 300 <<<"$H")"
 Rj=$(curl -s -d action=collect "$E/include/report.php")
-php -r '$j = json_decode($argv[1], true); $t = $j["text"] ?? ""; exit($j["ok"] && strpos($t, "### plugin view (asustor-control)") !== false && strpos($t, "bay Bay 3: sdd") !== false && strpos($t, "other drive nvme1n1") !== false && strpos($t, "nas-example") === false && !preg_match("/AS6\\d\\d[0-9a-f]{5}/", $t) && $j["model"] === "Asustor AS6706T" ? 0 : 1);' "$Rj" && ok "report endpoint: collected, plugin view, no hostname or serial" || bad "report: $(head -c 400 <<<"$Rj")"
+php -r '$j = json_decode($argv[1], true); $t = $j["text"] ?? ""; exit($j["ok"] && strpos($t, "### plugin view (asustor-hardware)") !== false && strpos($t, "bay Bay 3: sdd") !== false && strpos($t, "other drive nvme1n1") !== false && strpos($t, "nas-example") === false && !preg_match("/AS6\\d\\d[0-9a-f]{5}/", $t) && $j["model"] === "Asustor AS6706T" ? 0 : 1);' "$Rj" && ok "report endpoint: collected, plugin view, no hostname or serial" || bad "report: $(head -c 400 <<<"$Rj")"
 curl -s -d action=bays "$E/kit/enclosures.php" | grep -q '"sdd":{"bay":"Bay 3","unit":"Asustor AS6706T"' && ok "Main page labels endpoint" || bad "bays endpoint"
 curl -s -d action=view "$E/kit/enclosures.php" | grep -q '"Bay 4":{"device":"sde","slot":"Disk 3","temp":"standby"' && ok "live view endpoint" || bad "view endpoint"
-[ -f "$W/web-black/plugins/$NAME/AsustorControlBadges.page" ] && ok "Main page labels page in the package" || bad "badges page"
+[ -f "$W/web-black/plugins/$NAME/AsustorHardwareBadges.page" ] && ok "Main page labels page in the package" || bad "badges page"
 render_cleanup; PIDS=()
 # another board: no drawing, no labels, the page says why; every tab still opens without a PHP error
 K2=$HERE/tests/.work/server-other; NOTAS=1 bash "$HERE/tests/mkserver.sh" "$K2" || bad "fixture 2"

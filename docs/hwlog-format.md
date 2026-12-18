@@ -5,11 +5,11 @@ daemon never writes to sysfs. Fan control itself is FanCtrl Plus.
 
 | Where | What |
 |---|---|
-| `/mnt/user/appdata/asustor-control/hwlog/hwlog-YYYY-MM-DD.csv` | one file per day, header row, 10 s samples, 30-day retention |
-| `/var/local/emhttp/plugins/asustor-control/hwlog-buffer.csv` | RAM buffer, flushed to the day file every 5 min (and on daemon stop) |
-| `/var/local/emhttp/plugins/asustor-control/hwlog-status.json` | last flush time/file, rows buffered/written, last error, `drivers` (`ok` or `missing: <modules>`, checked at start and every flush); shown on the Status tab |
-| `/var/local/emhttp/plugins/asustor-control/hwmon-history.csv` | 30 s chart ring, 12 hours (`ts,pwm,cpu_max_c,drive_max_c,rpm,2`). The sixth field `2` marks rows where an empty `pwm` or `rpm` means "no reading" and `0` is a value (fan stopped); rows without it are from versions before 2026.12.12a, which wrote `0` for both |
-| `/mnt/user/appdata/asustor-control/hwlog/pwm-events-YYYY-MM-DD.log` | one line per PWM change: `<ts> PWM a -> b (pct, rpm) \| FanCtrl Plus: <source temp, hottest drive> \| system busy N% \| top CPU: comm[pid] N% (docker:name), ...; top write/read: comm[pid] MB/s`. The same line goes to the Status tab Action Log (last 200 kept). CPU% is over the window shown in parentheses (up to 60 s before the change), measured from /proc/PID/stat deltas including reaped children (so an exited helper is charged to its parent); I/O from /proc/PID/io. |
+| `/mnt/user/appdata/asustor-hardware/hwlog/hwlog-YYYY-MM-DD.csv` | one file per day, header row, 10 s samples, 30-day retention |
+| `/var/local/emhttp/plugins/asustor-hardware/hwlog-buffer.csv` | RAM buffer, flushed to the day file every 5 min (and on daemon stop) |
+| `/var/local/emhttp/plugins/asustor-hardware/hwlog-status.json` | last flush time/file, rows buffered/written, last error, `drivers` (`ok` or `missing: <modules>`, checked at start and every flush); shown on the Status tab |
+| `/var/local/emhttp/plugins/asustor-hardware/hwmon-history.csv` | 30 s chart ring, 12 hours (`ts,pwm,cpu_max_c,drive_max_c,rpm,2`). The sixth field `2` marks rows where an empty `pwm` or `rpm` means "no reading" and `0` is a value (fan stopped); rows without it are from versions before 2026.12.12a, which wrote `0` for both |
+| `/mnt/user/appdata/asustor-hardware/hwlog/pwm-events-YYYY-MM-DD.log` | one line per PWM change: `<ts> PWM a -> b (pct, rpm) \| FanCtrl Plus: <source temp, hottest drive> \| system busy N% \| top CPU: comm[pid] N% (docker:name), ...; top write/read: comm[pid] MB/s`. The same line goes to the Status tab Action Log (last 200 kept). CPU% is over the window shown in parentheses (up to 60 s before the change), measured from /proc/PID/stat deltas including reaped children (so an exited helper is charged to its parent); I/O from /proc/PID/io. |
 
 Columns of the day file:
 
@@ -33,6 +33,6 @@ Empty fields mean the source was absent at that sample. The 5-minute append is a
 `tools/hwlog-report.py` on a workstation (the box has no python):
 
 ```bash
-scp 'root@your-server:/mnt/user/appdata/asustor-control/hwlog/*.csv' ./hwlog/
+scp 'root@your-server:/mnt/user/appdata/asustor-hardware/hwlog/*.csv' ./hwlog/
 python3 tools/hwlog-report.py hwlog/*.csv
 ```

@@ -23,8 +23,8 @@
 
 R="${ASUSTOR_SYSROOT:-}"
 KV="${ASUSTOR_KVER:-$(uname -r)}"
-MANIFEST="$R/usr/local/emhttp/plugins/asustor-control/kmods.manifest"
-CACHE="$R/boot/config/plugins/asustor-control/kmods"
+MANIFEST="$R/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest"
+CACHE="$R/boot/config/plugins/asustor-hardware/kmods"
 MODS="leds-gpio gpio_keys_polled ledtrig-oneshot ledtrig-timer ledtrig-heartbeat"
 [ -z "$R" ] || exec 8>&2        # the reports of run(), also where a call's own stderr is discarded
 run() {

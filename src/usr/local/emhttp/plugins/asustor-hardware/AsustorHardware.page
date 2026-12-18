@@ -1,0 +1,6 @@
+Menu="Utilities"
+Type="xmenu"
+Title="Asustor Hardware"
+Icon="asustor-hardware.png"
+Tag="microchip"
+Tabs="true"

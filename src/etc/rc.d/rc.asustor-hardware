@@ -1,0 +1,245 @@
+#!/bin/bash
+# Start/stop asustor-hardware daemons (LCD + hwmon + front-panel LEDs/buttons) + driver check
+# ASUSTOR_SYSROOT prefixes every absolute path except /proc/<pid> of a daemon, which is a real process
+# (test hook, as in the daemons; never set on a server).
+
+R="${ASUSTOR_SYSROOT:-}"
+LOGFILE="$R/var/local/emhttp/plugins/asustor-hardware/action.log"
+
+ac_log() {
+    mkdir -p "$(dirname "$LOGFILE")"
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOGFILE"
+}
+
+LCD_BIN="$R/usr/local/bin/asustor-lcd"
+LCD_PID="$R/var/run/asustor-lcd.pid"
+HWMON_BIN="$R/usr/local/bin/asustor-hwmon"
+HWMON_PID="$R/var/run/asustor-hwmon.pid"
+LEDS_BIN="$R/usr/local/bin/asustor-leds"
+LEDS_PID="$R/var/run/asustor-leds.pid"
+BUTTONS_BIN="$R/usr/local/bin/asustor-buttons"
+BUTTONS_PID="$R/var/run/asustor-buttons.pid"
+LEDCFG="$R/boot/config/plugins/asustor-hardware/leds.cfg"
+
+# The number in a pid file is our daemon only while that process IS the daemon: started from its
+# "#!/bin/bash" script, its command line is exactly "/bin/bash <script>". The kernel hands numbers
+# out again (to processes and to threads) and a pid file can outlive its daemon, so a number alone
+# is never signalled and never reported as running.
+is_daemon() {                  # $1 what a pid file holds, $2 daemon script
+    local -a a
+    [[ $1 =~ ^[1-9][0-9]*$ ]] || return 1
+    mapfile -d '' -t a 2>/dev/null < "/proc/$1/cmdline" || return 1
+    [ "${#a[@]}" -eq 2 ] && [ "${a[0]}" = /bin/bash ] && [ "${a[1]}" = "$2" ]
+}
+
+stop_daemon() {
+    local pidfile=$1 name=$2 bin=$3
+    local pid i
+    if [ -f "$pidfile" ]; then
+        pid=$(cat "$pidfile" 2>/dev/null)
+        if is_daemon "$pid" "$bin"; then
+            echo "Stopping $name (PID $pid)..."
+            kill "$pid" 2>/dev/null
+            i=0
+            while is_daemon "$pid" "$bin" && (( i++ < 20 )); do sleep 0.5; done
+            if is_daemon "$pid" "$bin"; then
+                echo "$name did not exit, killing"; kill -9 "$pid" 2>/dev/null; sleep 0.5
+                if is_daemon "$pid" "$bin"; then
+                    echo "ERROR: $name (PID $pid) survived SIGKILL; leaving pid file in place" >&2
+                    ac_log "ERROR: $name PID $pid survived SIGKILL"
+                    return 1
+                fi
+            fi
+        fi
+    fi
+    # Sweep instances the pid file did not know about (e.g. after a pid file
+    # was lost). Matches only the exact daemon command line.
+    for pid in $(pgrep -f "^/bin/bash $bin\$"); do
+        is_daemon "$pid" "$bin" || continue      # a number from the scan is checked like one from a pid file
+        echo "Stopping stray $name (PID $pid)..."
+        kill "$pid" 2>/dev/null
+        i=0
+        while is_daemon "$pid" "$bin" && (( i++ < 20 )); do sleep 0.5; done
+        is_daemon "$pid" "$bin" && kill -9 "$pid" 2>/dev/null
+    done
+    # Never unlink the .lock file: flock exclusion is tied to its inode, and a
+    # stale unheld lock file is harmless. Only the pid file is cleared.
+    rm -f "$pidfile"
+}
+
+set_status_led() {
+    local state=$1  # "on" or "off"
+    # With leds-gpio bound the line belongs to the LED class device; poking the chip behind
+    # gpiolib's back would desync it. asustor-leds (if running) re-asserts its state in <= 5 s.
+    if [ -e "$R/sys/class/leds/green:status/brightness" ]; then
+        echo none > "$R/sys/class/leds/green:status/trigger"
+        [ "$state" = "on" ] && echo 1 > "$R/sys/class/leds/green:status/brightness" || echo 0 > "$R/sys/class/leds/green:status/brightness"
+        return
+    fi
+    [ -c "$R/dev/port" ] || return 1
+    perl -e '
+        my $state = $ARGV[0];
+        open(my $p, "+<", $ARGV[1]) or exit 1;
+        binmode $p;
+        sub pr { seek($p,$_[0],0); my $b; read($p,$b,1); ord($b) }
+        sub pw { seek($p,$_[0],0); print $p chr($_[1]) }
+        sub sr { pw(0x2E,$_[0]); pr(0x2F) }
+        sub sw { pw(0x2E,$_[0]); pw(0x2F,$_[1]) }
+        pw(0x2E,0x87); pw(0x2E,0x01); pw(0x2E,0x55); pw(0x2E,0x55);
+        pw(0x2E,0x07); pw(0x2F,0x07);
+        sw(0xC3, sr(0xC3) | 0x80);   # Simple I/O enable GP47
+        sw(0xCB, sr(0xCB) | 0x80);   # Output enable GP47
+        pw(0x2E,0x02); pw(0x2F,0x02);
+        my $d = pr(0x0A03);
+        if ($state eq "on") { pw(0x0A03, $d & 0x7F) }
+        else                { pw(0x0A03, $d | 0x80) }
+        close($p);
+    ' "$state" "$R/dev/port"
+}
+
+start_lcd() {
+    if is_daemon "$(cat "$LCD_PID" 2>/dev/null)" "$LCD_BIN"; then
+        echo "asustor-lcd already running"
+        return
+    fi
+    rm -f "$LCD_PID"
+    echo "Starting asustor-lcd..."
+    nohup "$LCD_BIN" >> "$R/var/log/asustor-lcd.log" 2>&1 &
+    verify_started "$LCD_BIN" "asustor-lcd" "$R/var/log/asustor-lcd.log" $!
+}
+
+stop_lcd() {
+    stop_daemon "$LCD_PID" "asustor-lcd" "$LCD_BIN"
+}
+
+start_hwmon() {
+    if is_daemon "$(cat "$HWMON_PID" 2>/dev/null)" "$HWMON_BIN"; then
+        echo "asustor-hwmon already running"
+        return
+    fi
+    rm -f "$HWMON_PID"
+    echo "Starting asustor-hwmon..."
+    nohup "$HWMON_BIN" >> "$R/var/log/asustor-hwmon.log" 2>&1 &
+    verify_started "$HWMON_BIN" "asustor-hwmon" "$R/var/log/asustor-hwmon.log" $!
+}
+
+verify_started() {             # $1 bin, $2 name, $3 log, $4 pid of the start: the daemon must still be alive after 2 s
+    sleep 2
+    if pgrep -f "^/bin/bash $1\$" >/dev/null; then return 0; fi
+    # Exit status 0: the daemon had nothing to do (switched off in its settings). That is not a failed start.
+    # Only a start that has ended is waited for: one that is alive but was not found above must not hold rc up.
+    if ! kill -0 "$4" 2>/dev/null && wait "$4" 2>/dev/null; then echo "$2 not started: $(tail -n 1 "$3")"; return 0; fi
+    echo "ERROR: $2 exited right after start; last log lines:" >&2
+    tail -n 3 "$3" >&2
+    ac_log "ERROR: $2 failed to start: $(tail -n 1 "$3")"
+    return 1
+}
+
+stop_hwmon() {
+    stop_daemon "$HWMON_PID" "asustor-hwmon" "$HWMON_BIN"
+}
+
+start_simple() {               # $1 bin, $2 pidfile, $3 name: daemons that exit 0 when there is nothing to drive
+    if is_daemon "$(cat "$2" 2>/dev/null)" "$1"; then echo "$3 already running"; return; fi
+    rm -f "$2"
+    nohup "$1" >> "$R/var/log/$3.log" 2>&1 &
+}
+
+cfg_get() {                    # $1 key, $2 default: leds.cfg, read the way the daemons and the driver check read it
+    local k v
+    [ -f "$LEDCFG" ] && while IFS='=' read -r k v; do
+        [ "$k" = "$1" ] && { v=${v%%#*}; v=${v//\"/}; v=${v//$'\r'/}; echo "${v// /}"; return; }
+    done < "$LEDCFG"
+    echo "$2"
+}
+kmods_enabled() { [ "$(cfg_get kmods no)" = yes ]; }
+
+# Optional LED/button module add-on: load from the flash cache before the daemons start. Binding
+# leds-gpio re-drives the panel GPIOs (power:lcd included) for a moment, so the LCD daemon is
+# (re)started after this, never before.
+load_kmods() {
+    kmods_enabled || return 0
+    [ -d "$R/sys/module/leds_gpio" ] && [ -d "$R/sys/module/gpio_keys_polled" ] && return 0   # both drivers, not just one
+    "$R/usr/local/bin/asustor-kmods" load 2>&1 | while read -r l; do echo "$l"; ac_log "kmods: $l"; done
+    return "${PIPESTATUS[0]}"
+}
+
+start_all() {
+    "$R/usr/local/bin/asustor-drivercheck" --notify || ac_log "$(sed -n 's/.*"message":"\([^"]*\)".*/\1/p' "$R/var/local/emhttp/plugins/asustor-hardware/drivers.json")"
+    load_kmods || FAILED="$FAILED kmods"
+    [ -e "$R/sys/class/leds/green:status" ] || set_status_led on
+    start_lcd || FAILED="$FAILED asustor-lcd"
+    start_hwmon || FAILED="$FAILED asustor-hwmon"
+    start_simple "$LEDS_BIN" "$LEDS_PID" asustor-leds
+    start_simple "$BUTTONS_BIN" "$BUTTONS_PID" asustor-buttons
+}
+
+stop_all() {
+    stop_daemon "$BUTTONS_PID" "asustor-buttons" "$BUTTONS_BIN" || FAILED="$FAILED asustor-buttons"
+    stop_daemon "$LEDS_PID" "asustor-leds" "$LEDS_BIN" || FAILED="$FAILED asustor-leds"
+    stop_lcd || FAILED="$FAILED asustor-lcd"
+    stop_hwmon || FAILED="$FAILED asustor-hwmon"
+}
+
+# What start_all and stop_all could not do ends up in FAILED: the log line and the exit status say so
+# instead of reporting success.
+FAILED=""
+finish() {                     # $1 started|stopped|restarted
+    if [ -z "$FAILED" ]; then ac_log "Services $1"; return 0; fi
+    ac_log "Services $1, except:$FAILED"
+    echo "ERROR: services $1, except:$FAILED" >&2
+    return 1
+}
+
+status_of() {                  # $1 label, $2 pid file, $3 daemon script
+    local pid; pid=$(cat "$2" 2>/dev/null)
+    if is_daemon "$pid" "$3"; then echo "$1: running (PID $pid)"; else echo "$1: stopped"; fi
+}
+
+case "$1" in
+    start)
+        start_all
+        finish started
+        ;;
+    stop)
+        stop_all
+        finish stopped
+        ;;
+    restart)
+        stop_all
+        sleep 1
+        start_all
+        finish restarted
+        ;;
+    restart_leds)
+        stop_daemon "$BUTTONS_PID" "asustor-buttons" "$BUTTONS_BIN"
+        stop_daemon "$LEDS_PID" "asustor-leds" "$LEDS_BIN"
+        start_simple "$LEDS_BIN" "$LEDS_PID" asustor-leds
+        start_simple "$BUTTONS_BIN" "$BUTTONS_PID" asustor-buttons
+        ;;
+    drivercheck)
+        "$R/usr/local/bin/asustor-drivercheck"
+        ;;
+    start_lcd)
+        start_lcd
+        ;;
+    stop_lcd)
+        stop_lcd
+        ;;
+    status)
+        status_of lcd "$LCD_PID" "$LCD_BIN"
+        status_of hwmon "$HWMON_PID" "$HWMON_BIN"
+        status_of leds "$LEDS_PID" "$LEDS_BIN"
+        status_of buttons "$BUTTONS_PID" "$BUTTONS_BIN"
+        ;;
+    led_on)
+        set_status_led on
+        ;;
+    led_off)
+        set_status_led off
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|restart_leds|start_lcd|stop_lcd|led_on|led_off|drivercheck|status}"
+        exit 1
+        ;;
+esac

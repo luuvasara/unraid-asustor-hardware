@@ -1,6 +1,6 @@
 #!/bin/bash
 # shellcheck disable=SC2254,SC2086,SC2034  # kept as written: tested behaviour (tests/test-leds.sh, run-tests.sh); globs and word splitting here are intended
-# asustor-hwmon: read-only sensor logger for Asustor Control.
+# asustor-hwmon: read-only sensor logger for Asustor Hardware.
 #
 #  1. Summary CSV in RAM for the WebGUI chart (every 30 s, 12 h ring):
 #       ts,pwm,cpu_max_c,drive_max_c,rpm
@@ -28,7 +28,7 @@
 # are reduced to [A-Za-z0-9._-] before they are logged.
 
 R="${ASUSTOR_SYSROOT:-}"
-STATE_DIR="$R/var/local/emhttp/plugins/asustor-control"
+STATE_DIR="$R/var/local/emhttp/plugins/asustor-hardware"
 HISTORY="$STATE_DIR/hwmon-history.csv"
 BUFFER="$STATE_DIR/hwlog-buffer.csv"
 STATUS="$STATE_DIR/hwlog-status.json"
@@ -37,7 +37,7 @@ ACTION_LOG="$STATE_DIR/action.log"
 SNAP_DIR="$STATE_DIR/procsnap"   # ring of the last WINDOW_SNAPS process snapshots
 WINDOW_SNAPS=6                    # 6 x 10 s = the controller's 60 s poll period
 PROC="$R/proc"
-LOGDIR="$R/mnt/user/appdata/asustor-control/hwlog"
+LOGDIR="$R/mnt/user/appdata/asustor-hardware/hwlog"
 DISKS_INI="$R/var/local/emhttp/disks.ini"
 FCP_GLOB="$R/var/tmp/fanctrlplus2/temp_* $R/var/tmp/fanctrlplus/temp_*"   # FanCtrl Plus 2 first, then 1 (two patterns, split on purpose)
 HWMON_GLOB="$R/sys/class/hwmon/hwmon*"
@@ -340,8 +340,8 @@ warn_once() { [ -n "${WARNED[$1]:-}" ] && return 0; WARNED[$1]=1; action_log "WA
 # are then opened O_NOFOLLOW from /mnt down. Any other symlink there is refused (exit 6).
 # append: stdin is appended to <name> (opened O_NOFOLLOW). prune: in the pinned hwlog dir, unlink
 # regular files (lstat) named hwlog-YYYY-MM-DD.csv / pwm-events-YYYY-MM-DD.log older than <days>.
-# mkdirs: create missing asustor-control and hwlog (mode 755) in the pinned dirs.
-# Exit 3 = asustor-control or hwlog is not a real dir, 4 = the file is a symlink or cannot be
+# mkdirs: create missing asustor-hardware and hwlog (mode 755) in the pinned dirs.
+# Exit 3 = asustor-hardware or hwlog is not a real dir, 4 = the file is a symlink or cannot be
 # opened, 5 = write failed, 6 = appdata is a symlink but not Unraid's exclusive share.
 logdir_op() {
     perl -e '

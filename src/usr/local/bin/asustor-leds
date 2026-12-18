@@ -40,8 +40,8 @@
 
 R="${ASUSTOR_SYSROOT:-}"
 LEDS="$R/sys/class/leds"
-CFG="$R/boot/config/plugins/asustor-control/leds.cfg"
-STATE_DIR="$R/var/local/emhttp/plugins/asustor-control"
+CFG="$R/boot/config/plugins/asustor-hardware/leds.cfg"
+STATE_DIR="$R/var/local/emhttp/plugins/asustor-hardware"
 STATE="$STATE_DIR/leds.json"
 REQ="$STATE_DIR/locate.req"
 PIDFILE="$R/var/run/asustor-leds.pid"

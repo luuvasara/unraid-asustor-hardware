@@ -16,9 +16,9 @@
 # ASUSTOR_SYSROOT prefixes every absolute path and ASUSTOR_KVER replaces `uname -r` (test hooks).
 
 R="${ASUSTOR_SYSROOT:-}"
-STATE_DIR="$R/var/local/emhttp/plugins/asustor-control"
+STATE_DIR="$R/var/local/emhttp/plugins/asustor-hardware"
 OUT="$STATE_DIR/drivers.json"
-CFG="$R/boot/config/plugins/asustor-control/leds.cfg"
+CFG="$R/boot/config/plugins/asustor-hardware/leds.cfg"
 NOTIFY="${ASUSTOR_NOTIFY:-$R/usr/local/emhttp/webGui/scripts/notify}"
 KV="${ASUSTOR_KVER:-$(uname -r)}"
 REQUIRED="asustor asustor_it87 asustor_gpio_it87"
@@ -78,8 +78,8 @@ if [ "$1" = "--notify" ] && [ "$state" = "missing" ]; then
     mark="$STATE_DIR/drivers-notified"
     if [ "$(cat "$mark" 2>/dev/null)" != "$boot" ]; then
         echo "$boot" > "$mark"
-        [ -x "$NOTIFY" ] && "$NOTIFY" -e "Asustor Control" -s "Asustor drivers missing on kernel $KV" \
-            -d "$msg" -i alert -l "/Utilities/AsustorControl" >/dev/null 2>&1
+        [ -x "$NOTIFY" ] && "$NOTIFY" -e "Asustor Hardware" -s "Asustor drivers missing on kernel $KV" \
+            -d "$msg" -i alert -l "/Utilities/AsustorHardware" >/dev/null 2>&1
     fi
 fi
 [ "$state" != "missing" ]

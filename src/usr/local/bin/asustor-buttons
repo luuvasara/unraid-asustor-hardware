@@ -10,7 +10,7 @@
 # every event on at once; each press is timed and mapped to an action from leds.cfg:
 #   copy_short=<action>   copy_long=<action>   long_press_s=3
 #   action: none | log (default) | notify | locate (blink every bay's red LED 30 s) |
-#           script (bash /boot/config/plugins/asustor-control/button-copy-<short|long>.sh)
+#           script (bash /boot/config/plugins/asustor-hardware/button-copy-<short|long>.sh)
 # There is deliberately no shutdown/reboot action: a script you write yourself is the only
 # way to make a button do that.
 #
@@ -18,9 +18,9 @@
 # instead of discovering one; ASUSTOR_ONESHOT=1 processes the file to EOF and exits (test hooks).
 
 R="${ASUSTOR_SYSROOT:-}"
-CFG="$R/boot/config/plugins/asustor-control/leds.cfg"
-CFGDIR="$R/boot/config/plugins/asustor-control"
-STATE_DIR="$R/var/local/emhttp/plugins/asustor-control"
+CFG="$R/boot/config/plugins/asustor-hardware/leds.cfg"
+CFGDIR="$R/boot/config/plugins/asustor-hardware"
+STATE_DIR="$R/var/local/emhttp/plugins/asustor-hardware"
 ACTION_LOG="$STATE_DIR/action.log"
 STATE="$STATE_DIR/buttons.json"
 PIDFILE="$R/var/run/asustor-buttons.pid"
@@ -54,7 +54,7 @@ run_action() {                 # $1 button name, $2 short|long, $3 held ms
         none) ;;
         log) action_log "Button: $1 $2 press (${3} ms)" ;;
         notify) action_log "Button: $1 $2 press -> notify"
-                [ -x "$NOTIFY" ] && "$NOTIFY" -e "Asustor Control" -s "$1 button: $2 press" -d "Front panel $1 button pressed (${3} ms)" -i normal >/dev/null 2>&1 ;;
+                [ -x "$NOTIFY" ] && "$NOTIFY" -e "Asustor Hardware" -s "$1 button: $2 press" -d "Front panel $1 button pressed (${3} ms)" -i normal >/dev/null 2>&1 ;;
         locate) action_log "Button: $1 $2 press -> locate all bays"
                 echo "0 30" > "$STATE_DIR/locate.req" ;;
         script) local s="$CFGDIR/button-$1-$2.sh"

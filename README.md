@@ -1,6 +1,6 @@
-<img src="icon.png" width="96" alt="Asustor Control">
+<img src="icon.png" width="96" alt="Asustor Hardware">
 
-# Asustor Control: an Unraid plugin for Asustor NAS hardware (LCD, front-panel LEDs, monitoring)
+# Asustor Hardware: an Unraid plugin for Asustor NAS units (LCD, front-panel LEDs, monitoring)
 
 This plugin stands on **[mafredri](https://github.com/mafredri)'s Asustor work**: the LCD protocol
 ([lcm](https://github.com/mafredri/lcm)), the hardware notes
@@ -9,7 +9,7 @@ This plugin stands on **[mafredri](https://github.com/mafredri)'s Asustor work**
 [Terebi42/unraid-asustor-pfd](https://github.com/Terebi42/unraid-asustor-pfd) builds for every
 Unraid kernel. Start there; see [Credits and upstream](#credits-and-upstream).
 
-Asustor Control drives the front-panel LCD and the status LED of an Asustor NAS that runs
+Asustor Hardware drives the front-panel LCD and the status LED of an Asustor NAS that runs
 Unraid, shows the unit as it looks with its bays live, and shows and logs what the fan, the CPU
 and the disks are doing. It does not control
 the fan: fan control is left to the FanCtrl Plus plugin, and the kernel drivers come from the
@@ -42,7 +42,7 @@ collect what other units look like.
 | History | CPU and hottest-drive temperature, fan PWM and speed over 1, 6 or 12 hours, with Unraid's warning and critical lines and the same numbers as a table |
 | Hardware | board, BIOS and CPU, which Asustor drivers are loaded, the SATA controller's PCIe link and error counters, each drive's port, firmware and SMART counters, known issues checked on this server, firmware |
 | Report | an anonymised hardware report (serials, MAC and IP addresses, hostname replaced) to copy, download or open as an issue; nothing is sent from the server |
-| Behaviour log | `asustor-hwmon` samples every 10 s (PWM, RPM, CPU package/core temperatures, clock, throttle counter, what FanCtrl Plus acted on, NVMe and disk temperatures) to `/mnt/user/appdata/asustor-control/hwlog/`, one CSV per day, 30-day retention; sleeping disks are never woken (temperatures come from Unraid's `disks.ini`) |
+| Behaviour log | `asustor-hwmon` samples every 10 s (PWM, RPM, CPU package/core temperatures, clock, throttle counter, what FanCtrl Plus acted on, NVMe and disk temperatures) to `/mnt/user/appdata/asustor-hardware/hwlog/`, one CSV per day, 30-day retention; sleeping disks are never woken (temperatures come from Unraid's `disks.ini`) |
 | Fan attribution | every PWM change is written to the Action Log with what FanCtrl Plus reacted to and the processes (and Docker containers) that used the most CPU and I/O just before it |
 | Offline report | `tools/hwlog-report.py` analyses the behaviour log on a workstation (throttling margin, which drives pull the fan, idle PWM); format in [docs/hwlog-format.md](docs/hwlog-format.md) |
 
@@ -72,7 +72,7 @@ Nothing is written to the fan registers: the plugin only reads hwmon, except for
   (https://github.com/Terebi42/unraid-asustor-pfd/pull/1). Until that is merged this repository ships the add-on; once the platform
   driver package provides `leds-gpio` and `gpio_keys_polled` for the running kernel, the add-on
   uses those and does not install its own copy, and new add-on builds stop.
-- **FanCtrl Plus** plugin (Community Applications) for fan control. Asustor Control reads its
+- **FanCtrl Plus** plugin (Community Applications) for fan control. Asustor Hardware reads its
   state (`/var/tmp/fanctrlplus/`) for the behaviour log; without it the log simply has empty
   FanCtrl columns.
 
@@ -135,16 +135,24 @@ Report: an anonymised hardware report to copy, download or open as an issue.
 
 Unraid webGui: **Plugins, Install Plugin**, paste
 
-    https://raw.githubusercontent.com/luuvasara/unraid-asustor-control/main/asustor-control.plg
+    https://raw.githubusercontent.com/luuvasara/unraid-asustor-hardware/main/asustor-hardware.plg
 
-or on the console: `plugin install https://raw.githubusercontent.com/luuvasara/unraid-asustor-control/main/asustor-control.plg`.
+or on the console: `plugin install https://raw.githubusercontent.com/luuvasara/unraid-asustor-hardware/main/asustor-hardware.plg`.
 
-The package (`packages/asustor-control-<version>-x86_64-1.txz`) is downloaded from this
+The package (`packages/asustor-hardware-<version>-x86_64-1.txz`) is downloaded from this
 repository and checked against the MD5 in the `.plg`. Updates show up in Unraid's plugin
 update check, because the `.plg` carries its `pluginURL`. Settings live on the flash in
-`/boot/config/plugins/asustor-control/`; the behaviour log in appdata is kept when the plugin
-is removed. The page is under **Utilities, Asustor Control**: Overview, LCD, LEDs and Buttons,
+`/boot/config/plugins/asustor-hardware/`; the behaviour log in appdata is kept when the plugin
+is removed. The page is under **Utilities, Asustor Hardware**: Overview, LCD, LEDs and Buttons,
 History, Hardware, Report, About.
+
+## Coming from Asustor Control
+
+Asustor Hardware is the new name of Asustor Control. Install it as above: it takes over the
+settings of Asustor Control (LCD, LEDs and buttons, button scripts, bay order, the cached LED/button
+add-on), stops that plugin's services and removes it, so the two never run side by side. The
+settings folder `/boot/config/plugins/asustor-control/` and the behaviour log in
+`/mnt/user/appdata/asustor-control/` stay as they were; delete them when you no longer need them.
 
 ## Build from source
 
@@ -152,9 +160,9 @@ Needs bash, GNU tar, xz, Python 3; PHP (CLI) for the page lint (optional).
 
     ./tests/run-tests.sh      # offline: script syntax, PHP lint, .plg/package consistency, hwlog-report.py, harness fixtures
     ./tests/render-test.sh     # every tab in headless Chrome, all themes, on an example AS6706T (tests/mkserver.sh) and on another board (needs Chrome, PHP and network the first time for the stylesheets)
-    ./build.sh                # runs kit/bin/build.sh; version comes from asustor-control.plg, bump it on every change
+    ./build.sh                # runs kit/bin/build.sh; version comes from asustor-hardware.plg, bump it on every change
 
-`build.sh` builds `packages/asustor-control-<version>-x86_64-1.txz` (file modes forced, archive
+`build.sh` builds `packages/asustor-hardware-<version>-x86_64-1.txz` (file modes forced, archive
 root checked, owner root), writes the package MD5 into the `.plg` and regenerates
 `CHANGELOG.md` from the `.plg`'s `<CHANGES>`. Build on a workstation, never on the NAS.
 
@@ -166,10 +174,10 @@ on the example AS6706T of `tests/mkserver.sh` and the example daemon answers of
 
 | path | what |
 |---|---|
-| `asustor-control.plg` | the plugin manifest (version, pluginURL, package URL + MD5, install/remove scripts, CHANGES) |
+| `asustor-hardware.plg` | the plugin manifest (version, pluginURL, package URL + MD5, install/remove scripts, CHANGES) |
 | `packages/` | the built package of the version in the `.plg` and its `.md5` |
 | `kmods/` | the LED/button driver add-on packages, one per Unraid kernel (listed in `src/.../kmods.manifest`); temporary until the Asustor Platform Drivers plugin ships the same modules |
-| `src/` | the package contents, laid out as on the server (`usr/local/emhttp/plugins/asustor-control/`, `usr/local/bin/`, `etc/rc.d/`) |
+| `src/` | the package contents, laid out as on the server (`usr/local/emhttp/plugins/asustor-hardware/`, `usr/local/bin/`, `etc/rc.d/`) |
 | `build.sh` | builds the package |
 | `tests/` | offline checks (`tests/run-tests.sh`), the render test (`tests/render-test.sh`) and its example server (`tests/mkserver.sh`) |
 | `kit/` | the shared plugin kit (build, About tab, drive map, the AS6706T profile and drawing, Main page labels), copied in by `kit-sync` |

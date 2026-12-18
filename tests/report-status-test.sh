@@ -6,7 +6,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PHP=${PHP:-php}
-P=$HERE/src/usr/local/emhttp/plugins/asustor-control
+P=$HERE/src/usr/local/emhttp/plugins/asustor-hardware
 W=$HERE/tests/.work/report-status
 rm -rf "$W"; mkdir -p "$W/root"
 cp -r "$P" "$W/plug"; mkdir -p "$W/plug/kit"; cp "$HERE"/kit/runtime/drivemap/*.php "$W/plug/kit/"

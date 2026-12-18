@@ -9,8 +9,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd); K=$1
 rm -rf "$K"; mkdir -p "$K"
 php "$HERE/kit/render/as6706t-fixture.php" "$K"
 [ "${NOTAS:-}" = 1 ] && printf 'Standard PC (Q35 + ICH9, 2009)\n' >"$K/sys/class/dmi/id/product_name"
-S=$K/var/local/emhttp/plugins/asustor-control
-mkdir -p "$K/etc" "$K/proc/sys/kernel" "$K/bin" "$S" "$K/boot/config/plugins/asustor-control" "$K/sys/devices/system/cpu/cpuidle"
+S=$K/var/local/emhttp/plugins/asustor-hardware
+mkdir -p "$K/etc" "$K/proc/sys/kernel" "$K/bin" "$S" "$K/boot/config/plugins/asustor-hardware" "$K/sys/devices/system/cpu/cpuidle"
 echo 'version="7.3.4"' >"$K/etc/unraid-version"; echo 'nas-example' >"$K/etc/hostname"
 echo '6.18.58-Unraid' >"$K/proc/sys/kernel/osrelease"
 printf 'processor\t: 0\nmodel name\t: Intel(R) Celeron(R) N5105 @ 2.00GHz\nprocessor\t: 1\nmodel name\t: Intel(R) Celeron(R) N5105 @ 2.00GHz\n' >"$K/proc/cpuinfo"
@@ -18,7 +18,7 @@ printf 'MemTotal:        8000000 kB\n' >"$K/proc/meminfo"
 echo none >"$K/sys/devices/system/cpu/cpuidle/current_driver"
 for m in asustor asustor_it87 asustor_gpio_it87; do mkdir -p "$K/sys/module/$m"; done
 mkdir -p "$K/sys/class/hwmon/hwmon2" "$K/sys/class/hwmon/hwmon3"; echo coretemp >"$K/sys/class/hwmon/hwmon2/name"; echo it8625 >"$K/sys/class/hwmon/hwmon3/name"
-cp "$HERE/src/usr/local/emhttp/plugins/asustor-control/default/asustor-control.cfg" "$K/boot/config/plugins/asustor-control/"
+cp "$HERE/src/usr/local/emhttp/plugins/asustor-hardware/default/asustor-hardware.cfg" "$K/boot/config/plugins/asustor-hardware/"
 printf '{"state":"ok","kernel":"6.18.58-Unraid","missing":[],"not_installed":[],"optional_missing":["leds_gpio","gpio_keys_polled"],"message":"Asustor drivers loaded on kernel 6.18.58-Unraid."}\n' >"$S/drivers.json"
 printf '#!/bin/bash\ncase "$*" in *-t*) echo "-[0000:00]-+-00.0  Intel Corporation Device [8086:4e24]\n           +-1c.0-[01]----00.0  ASMedia Technology Inc. ASM1166 Serial ATA Controller [1b21:1166]" ;; *) echo "01:00.0 SATA controller [0106]: ASMedia Technology Inc. ASM1166 Serial ATA Controller [1b21:1166] (rev 02)" ;; esac\n' >"$K/bin/lspci"
 printf '#!/bin/bash\necho "Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub"\n' >"$K/bin/lsusb"
@@ -35,4 +35,4 @@ for ($i = 1439; $i >= 0; $i--) {
   if ($i % 2 === 0) { $want = $drv < 46 ? 133 : min(255, 133 + ($drv - 45) * 6); if (abs($want - $pwm) >= 5) $pwm = $want; }
   $L[] = "$t,$pwm,$cpu,$drv," . (int)(577 + 8.4 * $pwm);
 }
-file_put_contents("$k/var/local/emhttp/plugins/asustor-control/hwmon-history.csv", implode("\n", $L) . "\n");' "$K"
+file_put_contents("$k/var/local/emhttp/plugins/asustor-hardware/hwmon-history.csv", implode("\n", $L) . "\n");' "$K"

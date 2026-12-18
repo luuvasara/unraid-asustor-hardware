@@ -23,9 +23,9 @@ KV=6.18.58-Unraid
 
 mkroot() {                     # $1 root: AS6706T-like tree
     local r=$1 b n
-    mkdir -p "$r"/var/run "$r"/var/local/emhttp/plugins/asustor-control "$r"/boot/config/plugins/asustor-control \
+    mkdir -p "$r"/var/run "$r"/var/local/emhttp/plugins/asustor-hardware "$r"/boot/config/plugins/asustor-hardware \
              "$r"/proc/sys/kernel/random "$r"/lib/modules/$KV/kernel/drivers/{platform/x86,hwmon,gpio} \
-             "$r"/usr/local/emhttp/webGui/scripts "$r"/usr/local/emhttp/plugins/asustor-control
+             "$r"/usr/local/emhttp/webGui/scripts "$r"/usr/local/emhttp/plugins/asustor-hardware
     echo "boot-A" > "$r"/proc/sys/kernel/random/boot_id
     for m in asustor asustor_it87 asustor_gpio_it87 leds_gpio gpio_keys_polled; do mkdir -p "$r"/sys/module/$m; done
     touch "$r"/lib/modules/$KV/kernel/drivers/platform/x86/asustor.ko.xz "$r"/lib/modules/$KV/kernel/drivers/hwmon/asustor_it87.ko.xz \
@@ -78,16 +78,16 @@ EOF
 # ---------------------------------------------------------------- drivercheck
 R1=$T/dc; mkroot "$R1"
 out=$(ASUSTOR_SYSROOT=$R1 ASUSTOR_KVER=$KV bash "$BIN"/asustor-drivercheck --notify); rc=$?
-check "drivercheck: all loaded -> ok, exit 0" "[ $rc -eq 0 ] && grep -q '\"state\":\"ok\"' $R1/var/local/emhttp/plugins/asustor-control/drivers.json"
+check "drivercheck: all loaded -> ok, exit 0" "[ $rc -eq 0 ] && grep -q '\"state\":\"ok\"' $R1/var/local/emhttp/plugins/asustor-hardware/drivers.json"
 check "drivercheck: no notification when ok" "[ ! -f $R1/notify.calls ]"
 rm -rf "$R1"/sys/module/asustor_it87 "$R1"/sys/module/asustor_gpio_it87
 out=$(ASUSTOR_SYSROOT=$R1 ASUSTOR_KVER=$KV bash "$BIN"/asustor-drivercheck --notify); rc=$?
 check "drivercheck: installed-but-not-loaded -> missing, exit 1, 'reboot' hint" "[ $rc -eq 1 ] && grep -q 'not loaded' <<<\"\$out\""
-rm -rf "$R1"/sys/module/asustor; rm -f "$R1"/lib/modules/$KV/kernel/drivers/hwmon/asustor_it87.ko.xz "$R1"/lib/modules/$KV/kernel/drivers/gpio/asustor_gpio_it87.ko.xz "$R1"/var/local/emhttp/plugins/asustor-control/drivers-notified
+rm -rf "$R1"/sys/module/asustor; rm -f "$R1"/lib/modules/$KV/kernel/drivers/hwmon/asustor_it87.ko.xz "$R1"/lib/modules/$KV/kernel/drivers/gpio/asustor_gpio_it87.ko.xz "$R1"/var/local/emhttp/plugins/asustor-hardware/drivers-notified
 rm -f "$R1"/notify.calls
 NEWKV=6.18.99-Unraid
 out=$(ASUSTOR_SYSROOT=$R1 ASUSTOR_KVER=$NEWKV bash "$BIN"/asustor-drivercheck --notify); rc=$?
-J=$R1/var/local/emhttp/plugins/asustor-control/drivers.json
+J=$R1/var/local/emhttp/plugins/asustor-hardware/drivers.json
 check "drivercheck: kernel update w/o build -> missing + not_installed listed" "[ $rc -eq 1 ] && grep -q '\"not_installed\":\[\"asustor\",\"asustor_it87\",\"asustor_gpio_it87\"\]' $J"
 check "drivercheck: drivers.json is valid JSON" "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' $J"
 check "drivercheck: one notification raised (alert, names kernel)" "[ \$(wc -l < $R1/notify.calls) -eq 1 ] && grep -q -- '-i alert' $R1/notify.calls && grep -q $NEWKV $R1/notify.calls"
@@ -97,24 +97,24 @@ check "drivercheck: same boot -> no repeat notification" "[ \$(wc -l < $R1/notif
 echo boot-B > "$R1"/proc/sys/kernel/random/boot_id
 ASUSTOR_SYSROOT=$R1 ASUSTOR_KVER=$NEWKV bash "$BIN"/asustor-drivercheck --notify >/dev/null
 check "drivercheck: next boot -> notifies again" "[ \$(wc -l < $R1/notify.calls) -eq 2 ]"
-R2=$T/dc2; mkroot "$R2"; rm -rf "$R2"/sys/module/leds_gpio; echo kmods=yes > "$R2"/boot/config/plugins/asustor-control/leds.cfg
+R2=$T/dc2; mkroot "$R2"; rm -rf "$R2"/sys/module/leds_gpio; echo kmods=yes > "$R2"/boot/config/plugins/asustor-hardware/leds.cfg
 ASUSTOR_SYSROOT=$R2 ASUSTOR_KVER=$KV bash "$BIN"/asustor-drivercheck --notify >/dev/null; rc=$?
-check "drivercheck: add-on enabled but not loaded -> warn (exit 0, no notification)" "[ $rc -eq 0 ] && grep -q '\"state\":\"warn\"' $R2/var/local/emhttp/plugins/asustor-control/drivers.json && [ ! -f $R2/notify.calls ]"
+check "drivercheck: add-on enabled but not loaded -> warn (exit 0, no notification)" "[ $rc -eq 0 ] && grep -q '\"state\":\"warn\"' $R2/var/local/emhttp/plugins/asustor-hardware/drivers.json && [ ! -f $R2/notify.calls ]"
 
 # ---------------------------------------------------------------- hwmon degraded mode
 R3=$T/hw; mkroot "$R3"; rm -rf "$R3"/sys/module/asustor_it87
 mkdir -p "$R3"/sys/class/hwmon/hwmon0; echo coretemp > "$R3"/sys/class/hwmon/hwmon0/name
 ASUSTOR_SYSROOT=$R3 ASUSTOR_KVER=$NEWKV ASUSTOR_DEGRADED_ONCE=1 timeout 20 bash "$BIN"/asustor-hwmon 2>/dev/null; rc=$?
-S=$R3/var/local/emhttp/plugins/asustor-control/hwlog-status.json
+S=$R3/var/local/emhttp/plugins/asustor-hardware/hwlog-status.json
 check "hwmon: no fan chip -> stays up (degraded), exit 0 via test hook" "[ $rc -eq 0 ]"
 check "hwmon: that exit leaves no pid file behind" "[ ! -e $R3/var/run/asustor-hwmon.pid ]"
 check "hwmon: status says why + drivers field" "grep -q 'no fan sensor chip' $S && grep -q '\"drivers\":\"missing: asustor_it87\"' $S"
-check "hwmon: Action Log records missing drivers with kernel" "grep -q 'Asustor drivers: missing: asustor_it87 (kernel $NEWKV)' $R3/var/local/emhttp/plugins/asustor-control/action.log"
+check "hwmon: Action Log records missing drivers with kernel" "grep -q 'Asustor drivers: missing: asustor_it87 (kernel $NEWKV)' $R3/var/local/emhttp/plugins/asustor-hardware/action.log"
 
 # ---------------------------------------------------------------- asustor-leds
 R4=$T/leds; mkroot "$R4"
-L=$R4/sys/class/leds; SD=$R4/var/local/emhttp/plugins/asustor-control
-echo "idle_poll_ms=200" > "$R4"/boot/config/plugins/asustor-control/leds.cfg   # keep the 20-pass run short
+L=$R4/sys/class/leds; SD=$R4/var/local/emhttp/plugins/asustor-hardware
+echo "idle_poll_ms=200" > "$R4"/boot/config/plugins/asustor-hardware/leds.cfg   # keep the 20-pass run short
 echo "2 20" > "$SD/locate.req"
 ( ASUSTOR_SYSROOT=$R4 ASUSTOR_ONESHOT=20 bash "$BIN"/asustor-leds 2>"$T/leds.err" ) & LP=$!
 # the first pass only records the counters, so the I/O must come after it: wait until the daemon has written its first
@@ -144,7 +144,7 @@ printf 'mdState="STARTED"\nmdResync="123456"\nmdNumDisabled="0"\nmdNumInvalid="0
 ASUSTOR_SYSROOT=$R4 ASUSTOR_ONESHOT=1 bash "$BIN"/asustor-leds 2>>"$T/leds.err"
 check "leds: parity check -> green:status slow blink, red:status off" "[ \"\$(cat $L/green:status/trigger)\" = timer ] && [ \"\$(cat $L/green:status/delay_on)\" = 1000 ] && [ \"\$(cat $L/red:status/brightness)\" = 0 ]"
 for t in "$L"/*/trigger; do echo "[none] oneshot timer heartbeat" > "$t"; done
-echo "bay_ports=6,5,4,3,2,1" > "$R4"/boot/config/plugins/asustor-control/leds.cfg
+echo "bay_ports=6,5,4,3,2,1" > "$R4"/boot/config/plugins/asustor-hardware/leds.cfg
 ASUSTOR_SYSROOT=$R4 ASUSTOR_ONESHOT=1 bash "$BIN"/asustor-leds 2>>"$T/leds.err"
 check "leds: bay_ports override reverses the map" \
   "python3 -c 'import json,sys; b=json.load(open(sys.argv[1]))[\"bays\"]; sys.exit(0 if [x[\"dev\"] for x in b]==[\"\",\"sdf\",\"\",\"sdd\",\"sdc\",\"sdb\"] else 1)' $J"
@@ -153,7 +153,7 @@ ASUSTOR_SYSROOT=$R5 timeout 5 bash "$BIN"/asustor-leds 2>>"$T/leds.err"; rc=$?
 check "leds: no LED class devices -> exits 0 at once" "[ $rc -eq 0 ]"
 
 # CPU cost of the real loop (200 ms poll, 4 occupied bays, idle disks) over 20 s
-rm -f "$R4"/boot/config/plugins/asustor-control/leds.cfg
+rm -f "$R4"/boot/config/plugins/asustor-hardware/leds.cfg
 ASUSTOR_SYSROOT=$R4 bash "$BIN"/asustor-leds 2>>"$T/leds.err" & DP=$!
 sleep 20
 read -r -a st < /proc/$DP/stat; ticks=$(( st[13] + st[14] + st[15] + st[16] )); hz=$(getconf CLK_TCK)
@@ -168,7 +168,7 @@ check "leds: stderr of all runs above holds nothing but start lines" "[ -s $T/le
 # the loop's timer is a FIFO; when it cannot be set up the daemon must not start (it would spin without a pause)
 RF=$T/ledsf; mkroot "$RF"; mkdir -p "$RF"/var/run/asustor-leds.tick/x
 t0=$(date +%s%N); ASUSTOR_SYSROOT=$RF ASUSTOR_ONESHOT=30 timeout 30 bash "$BIN"/asustor-leds 2>"$T/ledsf.err"; rc=$?; t1=$(date +%s%N)
-check "leds: timer FIFO cannot be set up -> not started (exit 1, says so), instead of 30 passes without a pause" "[ $rc -eq 1 ] && grep -q 'cannot set up .*asustor-leds.tick' $T/ledsf.err && [ ! -e $RF/var/local/emhttp/plugins/asustor-control/leds.json ]"
+check "leds: timer FIFO cannot be set up -> not started (exit 1, says so), instead of 30 passes without a pause" "[ $rc -eq 1 ] && grep -q 'cannot set up .*asustor-leds.tick' $T/ledsf.err && [ ! -e $RF/var/local/emhttp/plugins/asustor-hardware/leds.json ]"
 ASUSTOR_SYSROOT=$RF timeout 20 bash "$BIN"/asustor-leds 2>>"$T/ledsf.err"; rc=$?      # as a daemon (not the test mode above): it writes a pid file first
 check "leds: started as a daemon with that FIFO: exit 1, and that early exit leaves no pid file behind" "[ $rc -eq 1 ] && [ ! -e $RF/var/run/asustor-leds.pid ]"
 echo "info leds with an unusable timer FIFO: exit $rc after $(( (t1 - t0) / 1000000 )) ms"
@@ -183,14 +183,14 @@ kill $SP; waitfor "! kill -0 $SP 2>/dev/null" 100
 check "leds: TERM ends the daemon also when its clean-up outlasts the loop's wait (ended, pid file gone, status LED steady on)" "! kill -0 $SP 2>/dev/null && [ ! -e $RS/var/run/asustor-leds.pid ] && [ \"\$(cat $RS/sys/class/leds/green:status/brightness)\" = 1 ]"
 kill -9 $SP 2>/dev/null; wait $SP 2>/dev/null
 # and TERM is acted on at once, not when the loop's wait is over (5 s here)
-echo "idle_poll_ms=5000" > "$RS"/boot/config/plugins/asustor-control/leds.cfg
+echo "idle_poll_ms=5000" > "$RS"/boot/config/plugins/asustor-hardware/leds.cfg
 ASUSTOR_SYSROOT=$RS bash "$BIN"/asustor-leds 2>"$T/ledss2.err" & SP=$!
 waitfor "grep -q 'asustor-leds started' $T/ledss2.err"; sleep 1
 t0=$(date +%s%N); kill $SP; waitfor "! kill -0 $SP 2>/dev/null" 100; t1=$(date +%s%N)
 check "leds: TERM is acted on at once, not at the end of the loop's wait (5 s here): ended within 2 s, pid file gone" "! kill -0 $SP 2>/dev/null && [ $(( (t1 - t0) / 1000000 )) -lt 2000 ] && [ ! -e $RS/var/run/asustor-leds.pid ]"
 kill -9 $SP 2>/dev/null; wait $SP 2>/dev/null
 # hot swap within a minute: sdd leaves bay 3 and comes back in bay 4 under the same name
-RM=$T/ledsm; mkroot "$RM"; ASM=$RM/sys/devices/pci0000:00/0000:00:1c.0/0000:01:00.0; JM=$RM/var/local/emhttp/plugins/asustor-control/leds.json
+RM=$T/ledsm; mkroot "$RM"; ASM=$RM/sys/devices/pci0000:00/0000:00:1c.0/0000:01:00.0; JM=$RM/var/local/emhttp/plugins/asustor-hardware/leds.json
 ASUSTOR_SYSROOT=$RM ASUSTOR_MAP_S=1 bash "$BIN"/asustor-leds 2>"$T/ledsm.err" & MP=$!
 waitfor "grep -q 'asustor-leds started' $T/ledsm.err && [ -s $JM ]"
 bays() { python3 -c 'import json,sys; print(" ".join("%d=%s" % (x["bay"], x["dev"] or "-") for x in json.load(open(sys.argv[1]))["bays"]))' "$JM" 2>/dev/null; }
@@ -201,7 +201,7 @@ check "leds: a drive that moved to another bay under the same name is followed (
 check "leds: bay 3 is now dark, the fault LED of the drive with read errors is on bay 4" "[ \"\$(cat $RM/sys/class/leds/sata3:red:disk/brightness)\" = 0 ] && [ \"\$(cat $RM/sys/class/leds/sata4:red:disk/brightness)\" = 1 ] && [ \"\$(cat $RM/sys/class/leds/sata3:green:disk/brightness)\" = 0 ]"
 endd $MP "leds: the daemon of the bay map run"
 # a Stop that the page writes while the daemon is taking the previous request must not be deleted unread
-RL=$T/ledsl; mkroot "$RL"; SL=$RL/var/local/emhttp/plugins/asustor-control; echo "2 600" > "$SL/locate.req"; echo "stop 0" > "$T/stop.next"
+RL=$T/ledsl; mkroot "$RL"; SL=$RL/var/local/emhttp/plugins/asustor-hardware; echo "2 600" > "$SL/locate.req"; echo "stop 0" > "$T/stop.next"
 ASUSTOR_SYSROOT=$RL ASUSTOR_ONESHOT=1 ASUSTOR_TEST_LOCATE_NEXT=$T/stop.next bash "$BIN"/asustor-leds 2>"$T/ledsl.err"
 check "leds: the locate request was taken and the Stop was written during it (control)" "[ ! -e $T/stop.next ] && grep -q 'LED locate: bay 2 for 600s' $SL/action.log"
 check "leds: a Stop that arrives while a request is being taken is still obeyed (locate ended, red LED of bay 2 steady)" "grep -q '\"locate_bay\":-1' $SL/leds.json && [ \"\$(cat $RL/sys/class/leds/sata2:red:disk/trigger)\" = none ] && [ ! -e $SL/locate.req ] && [ ! -e $SL/locate.req.taken ]"
@@ -209,8 +209,8 @@ check "leds: a Stop that arrives while a request is being taken is still obeyed 
 # ---------------------------------------------------------------- sleep blink
 # Unraid's disks.ini says spundown="1" for a disk in standby (an AS6706T on 2026-12-18: all six bays 1 when idle). The bay's
 # green LED then blinks slowly with the kernel's timer trigger; I/O puts it back to steady on (inverted oneshot) at once.
-RZ=$T/ledsz; mkroot "$RZ"; LZ=$RZ/sys/class/leds; SZ=$RZ/var/local/emhttp/plugins/asustor-control; JZ=$SZ/leds.json
-CZ=$RZ/boot/config/plugins/asustor-control/leds.cfg
+RZ=$T/ledsz; mkroot "$RZ"; LZ=$RZ/sys/class/leds; SZ=$RZ/var/local/emhttp/plugins/asustor-hardware; JZ=$SZ/leds.json
+CZ=$RZ/boot/config/plugins/asustor-hardware/leds.cfg
 spin() {                       # $1 spundown of disk1 (sdb, bay 1), $2 of parity (sdf, bay 5); disk2 (sdc, bay 2) is awake,
     cat > "$RZ"/var/local/emhttp/disks.ini <<EOF
 ["parity"]
@@ -291,7 +291,7 @@ check "sleep: stderr of the sleep runs holds nothing but start lines" "[ -s $T/l
 
 # ---------------------------------------------------------------- asustor-buttons
 R6=$T/btn; mkroot "$R6"
-printf 'copy_short=log\ncopy_long=locate\nlong_press_s=3\n' > "$R6"/boot/config/plugins/asustor-control/leds.cfg
+printf 'copy_short=log\ncopy_long=locate\nlong_press_s=3\n' > "$R6"/boot/config/plugins/asustor-hardware/leds.cfg
 python3 -I - "$T/events.bin" <<'EOF'
 import struct, sys
 def ev(sec, usec, typ, code, val): return struct.pack('<qqHHi', sec, usec, typ, code, val)
@@ -304,17 +304,17 @@ d = b''.join([
 open(sys.argv[1], 'wb').write(d)
 EOF
 ASUSTOR_SYSROOT=$R6 ASUSTOR_BUTTON_DEV=$T/events.bin ASUSTOR_ONESHOT=1 timeout 10 bash "$BIN"/asustor-buttons 2>/dev/null; rc=$?
-A=$R6/var/local/emhttp/plugins/asustor-control/action.log
+A=$R6/var/local/emhttp/plugins/asustor-hardware/action.log
 check "buttons: short press logged with duration" "grep -q 'Button: copy short press (300 ms)' $A"
-check "buttons: long press -> locate all bays" "grep -q 'copy long press -> locate' $A && [ \"\$(cat $R6/var/local/emhttp/plugins/asustor-control/locate.req)\" = '0 30' ]"
+check "buttons: long press -> locate all bays" "grep -q 'copy long press -> locate' $A && [ \"\$(cat $R6/var/local/emhttp/plugins/asustor-hardware/locate.req)\" = '0 30' ]"
 check "buttons: KEY_POWER ignored, exactly two actions" "[ \$(grep -c 'Button:' $A) -eq 2 ]"
-check "buttons: buttons.json valid" "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' $R6/var/local/emhttp/plugins/asustor-control/buttons.json"
-printf 'copy_short=shutdown\n' > "$R6"/boot/config/plugins/asustor-control/leds.cfg; : > "$A"
+check "buttons: buttons.json valid" "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' $R6/var/local/emhttp/plugins/asustor-hardware/buttons.json"
+printf 'copy_short=shutdown\n' > "$R6"/boot/config/plugins/asustor-hardware/leds.cfg; : > "$A"
 ASUSTOR_SYSROOT=$R6 ASUSTOR_BUTTON_DEV=$T/events.bin ASUSTOR_ONESHOT=1 timeout 10 bash "$BIN"/asustor-buttons 2>/dev/null
 check "buttons: unknown action (e.g. 'shutdown') is ignored, not executed" "grep -q \"unknown action 'shutdown'\" $A"
 # a live event stream stays open after a press (the test above reads a file, where the end of the file hides any buffering)
 mkfifo "$T/ev"; exec 5<>"$T/ev"
-printf 'copy_short=log\n' > "$R6"/boot/config/plugins/asustor-control/leds.cfg; : > "$A"
+printf 'copy_short=log\n' > "$R6"/boot/config/plugins/asustor-hardware/leds.cfg; : > "$A"
 ASUSTOR_SYSROOT=$R6 ASUSTOR_BUTTON_DEV=$T/ev bash "$BIN"/asustor-buttons 2>"$T/btn.err" & BP=$!
 waitfor "grep -q 'asustor-buttons started' $T/btn.err"
 head -c 96 "$T/events.bin" >&5            # one press and its release, 300 ms apart
@@ -323,7 +323,7 @@ check "buttons: one press on a live event stream is acted on within a second" "[
 kill $BP; wait $BP 2>/dev/null; exec 5>&-
 check "buttons: TERM ends the daemon and its pid file" "! kill -0 $BP 2>/dev/null && [ ! -e $R6/var/run/asustor-buttons.pid ]"
 # long_press_s written by hand: 08 is 8 seconds, a value that is no number of 1 to 30 is the default 3
-presses() { printf 'copy_short=log\ncopy_long=log\nlong_press_s=%s\n' "$1" > "$R6"/boot/config/plugins/asustor-control/leds.cfg; : > "$A"
+presses() { printf 'copy_short=log\ncopy_long=log\nlong_press_s=%s\n' "$1" > "$R6"/boot/config/plugins/asustor-hardware/leds.cfg; : > "$A"
   ASUSTOR_SYSROOT=$R6 ASUSTOR_BUTTON_DEV=$T/events.bin ASUSTOR_ONESHOT=1 timeout 10 bash "$BIN"/asustor-buttons 2>"$T/btn2.err"; grep -o 'copy [a-z]* press ([0-9]* ms)' "$A" | paste -sd, -; }
 check "buttons: long_press_s=08 -> 8 s: the 300 ms and the 3.7 s press are both short" "[ \"\$(presses 08)\" = 'copy short press (300 ms),copy short press (3700 ms)' ] && ! grep -q 'value too great' $T/btn2.err"
 check "buttons: long_press_s=abc -> default 3 s: 300 ms short, 3.7 s long" "[ \"\$(presses abc)\" = 'copy short press (300 ms),copy long press (3700 ms)' ]"
@@ -331,21 +331,21 @@ check "buttons: long_press_s=0 and 99 -> default 3 s" "[ \"\$(presses 0)\" = 'co
 check "buttons: long_press_s=5 -> 5 s: both short (control)" "[ \"\$(presses 5)\" = 'copy short press (300 ms),copy short press (3700 ms)' ]"
 
 # ---------------------------------------------------------------- asustor-kmods
-R7=$T/km; mkroot "$R7"; cp "$HERE"/src/usr/local/emhttp/plugins/asustor-control/kmods.manifest "$R7"/usr/local/emhttp/plugins/asustor-control/
+R7=$T/km; mkroot "$R7"; cp "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest "$R7"/usr/local/emhttp/plugins/asustor-hardware/
 out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods status); rc=$?
 check "kmods: build known for $KV" "[ $rc -eq 0 ] && grep -q 'build asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz' <<<\"\$out\""
 out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$NEWKV bash "$BIN"/asustor-kmods install 2>&1); rc=$?
-check "kmods: other kernel -> refuses (exit 3) with clear message, nothing cached" "[ $rc -eq 3 ] && grep -q 'No LED/button module build for kernel $NEWKV' <<<\"\$out\" && [ -z \"\$(ls $R7/boot/config/plugins/asustor-control/kmods 2>/dev/null)\" ]"
-mkdir -p "$R7"/boot/config/plugins/asustor-control/kmods; echo junk > "$R7"/boot/config/plugins/asustor-control/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz
+check "kmods: other kernel -> refuses (exit 3) with clear message, nothing cached" "[ $rc -eq 3 ] && grep -q 'No LED/button module build for kernel $NEWKV' <<<\"\$out\" && [ -z \"\$(ls $R7/boot/config/plugins/asustor-hardware/kmods 2>/dev/null)\" ]"
+mkdir -p "$R7"/boot/config/plugins/asustor-hardware/kmods; echo junk > "$R7"/boot/config/plugins/asustor-hardware/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz
 out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods load 2>&1); rc=$?
-check "kmods: corrupt cached package -> MD5 refusal (exit 5), file removed" "[ $rc -eq 5 ] && [ ! -f $R7/boot/config/plugins/asustor-control/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz ]"
-cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R7"/boot/config/plugins/asustor-control/kmods/
+check "kmods: corrupt cached package -> MD5 refusal (exit 5), file removed" "[ $rc -eq 5 ] && [ ! -f $R7/boot/config/plugins/asustor-hardware/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz ]"
+cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R7"/boot/config/plugins/asustor-hardware/kmods/
 out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods load 2>&1); rc=$?
 check "kmods: good cached package -> installpkg + depmod + modprobe" "[ $rc -eq 0 ] && grep -q 'would run: installpkg' <<<\"\$out\" && grep -q 'would run: /sbin/modprobe leds-gpio' <<<\"\$out\""
-out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods load 2>&1 </dev/null); rm -f "$R7"/boot/config/plugins/asustor-control/kmods/*.txz
+out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods load 2>&1 </dev/null); rm -f "$R7"/boot/config/plugins/asustor-hardware/kmods/*.txz
 out=$(ASUSTOR_SYSROOT=$R7 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods load 2>&1); rc=$?
 check "kmods: boot-time load never downloads (exit 4 when not cached)" "[ $rc -eq 4 ]"
-M=$(awk '$1=="6.18.58-Unraid"{print $3}' "$HERE"/src/usr/local/emhttp/plugins/asustor-control/kmods.manifest)
+M=$(awk '$1=="6.18.58-Unraid"{print $3}' "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest)
 check "kmods: manifest MD5 matches kmods/ package" "[ \"\$(md5sum < $HERE/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz | cut -d' ' -f1)\" = $M ]"
 check "kmods: package dirs 755 root, root entry drwxr-xr-x" "tar -tJvf $HERE/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz | awk 'NR==1&&\$1!=\"drwxr-xr-x\"{b=1} \$1~/^d/&&\$1!=\"drwxr-xr-x\"{b=1} \$2!=\"0/0\"{b=1} END{exit b}'"
 
@@ -366,11 +366,11 @@ while read -r mk mf mm; do
     [ "$v" = "$mk" ] || BADV="$BADV $(basename "$ko")=$v"
   done < <(find "$KX" -name '*.ko.xz')
   check "kmods: $mk: all $NK modules carry vermagic $mk (both drivers present)" "[ $NK -ge 2 ] && [ -z \"$BADV\" ] && [ -n \"\$(find $KX -name leds-gpio.ko.xz)\" ] && [ -n \"\$(find $KX -name gpio_keys_polled.ko.xz)\" ]"
-done < "$HERE"/src/usr/local/emhttp/plugins/asustor-control/kmods.manifest
+done < "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest
 # Prefer the platform-driver package once it ships the modules (the Terebi42 PR): ours is not installed.
-R8=$T/km2; mkroot "$R8"; cp "$HERE"/src/usr/local/emhttp/plugins/asustor-control/kmods.manifest "$R8"/usr/local/emhttp/plugins/asustor-control/
-mkdir -p "$R8"/var/log/packages "$R8"/boot/config/plugins/asustor-control/kmods
-cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R8"/boot/config/plugins/asustor-control/kmods/
+R8=$T/km2; mkroot "$R8"; cp "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest "$R8"/usr/local/emhttp/plugins/asustor-hardware/
+mkdir -p "$R8"/var/log/packages "$R8"/boot/config/plugins/asustor-hardware/kmods
+cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R8"/boot/config/plugins/asustor-hardware/kmods/
 printf 'PACKAGE NAME: asustor_pfd-20990101-%s-1\nFILE LIST:\nlib/modules/%s/kernel/drivers/leds/leds-gpio.ko.xz\n' "$KV" "$KV" > "$R8"/var/log/packages/asustor_pfd-20990101-$KV-1
 out=$(ASUSTOR_SYSROOT=$R8 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods status 2>&1); rc=$?
 check "kmods: platform package has leds-gpio only -> add-on still offered" "[ $rc -eq 0 ]"
@@ -385,7 +385,7 @@ out=$(ASUSTOR_SYSROOT=$R8 ASUSTOR_KVER=$KV bash "$BIN"/asustor-kmods install 2>&
 check "kmods: drivers built into the kernel -> nothing installed" "[ $rc -eq 0 ] && ! grep -q 'installpkg' <<<\"\$out\" && grep -q 'from kernel' <<<\"\$out\""
 # a step that fails is reported: no "loaded" line, not exit 0 (ASUSTOR_RUN_FAIL: commands that fail in the fake root)
 kmo() { ASUSTOR_SYSROOT=$1 ASUSTOR_KVER=$KV ASUSTOR_RUN_FAIL=$2 bash "$BIN"/asustor-kmods "$3" 2>&1; }
-cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R7"/boot/config/plugins/asustor-control/kmods/
+cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R7"/boot/config/plugins/asustor-hardware/kmods/
 out=$(kmo "$R7" 'installpkg' load); rc=$?
 check "kmods: installpkg fails -> exit 7, says so, no 'loaded' line, no modprobe" "[ $rc -eq 7 ] && grep -q 'installpkg .* failed' <<<\"\$out\" && ! grep -q 'modules loaded' <<<\"\$out\" && ! grep -q 'would run: /sbin/modprobe' <<<\"\$out\""
 out=$(kmo "$R7" 'modprobe gpio_keys_polled' load); rc=$?
@@ -411,16 +411,16 @@ out=$(kmo "$R8" '' remove); rc=$?
 check "kmods remove: our package installed next to another provider -> package removed, modules stay loaded" \
   "[ $rc -eq 0 ] && ! grep -q 'rmmod' <<<\"\$out\" && grep -q 'would run: removepkg asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1\$' <<<\"\$out\" && grep -q 'stay loaded' <<<\"\$out\""
 
-# ---------------------------------------------------------------- rc.asustor-control and asustor-lcd in a fake root
+# ---------------------------------------------------------------- rc.asustor-hardware and asustor-lcd in a fake root
 # Both take ASUSTOR_SYSROOT like the other scripts. Without it every path must be the server's own.
-RC=$HERE/src/etc/rc.d/rc.asustor-control
+RC=$HERE/src/etc/rc.d/rc.asustor-hardware
 vars() {                       # $1 script, $2 sysroot or "": the path variables the script would use
     env -u ASUSTOR_SYSROOT ${2:+ASUSTOR_SYSROOT=$2} bash -c 'eval "$(grep -E "^(R|[A-Z_]+)=\"(\\\$R/|\\\$\{ASUSTOR_SYSROOT)" "$0")"
         for v in LOGFILE LCD_BIN LCD_PID HWMON_BIN HWMON_PID LEDS_BIN LEDS_PID BUTTONS_BIN BUTTONS_PID LEDCFG CONFIG PIDFILE STATE; do
             [ -n "${!v:-}" ] && printf "%s=%s " "$v" "${!v}"; done' "$1"
 }
-WANT_RC="LOGFILE=/var/local/emhttp/plugins/asustor-control/action.log LCD_BIN=/usr/local/bin/asustor-lcd LCD_PID=/var/run/asustor-lcd.pid HWMON_BIN=/usr/local/bin/asustor-hwmon HWMON_PID=/var/run/asustor-hwmon.pid LEDS_BIN=/usr/local/bin/asustor-leds LEDS_PID=/var/run/asustor-leds.pid BUTTONS_BIN=/usr/local/bin/asustor-buttons BUTTONS_PID=/var/run/asustor-buttons.pid LEDCFG=/boot/config/plugins/asustor-control/leds.cfg "
-WANT_LCD="CONFIG=/boot/config/plugins/asustor-control/lcd.ini PIDFILE=/var/run/asustor-lcd.pid STATE=/var/local/emhttp/plugins/asustor-control/lcd.json "
+WANT_RC="LOGFILE=/var/local/emhttp/plugins/asustor-hardware/action.log LCD_BIN=/usr/local/bin/asustor-lcd LCD_PID=/var/run/asustor-lcd.pid HWMON_BIN=/usr/local/bin/asustor-hwmon HWMON_PID=/var/run/asustor-hwmon.pid LEDS_BIN=/usr/local/bin/asustor-leds LEDS_PID=/var/run/asustor-leds.pid BUTTONS_BIN=/usr/local/bin/asustor-buttons BUTTONS_PID=/var/run/asustor-buttons.pid LEDCFG=/boot/config/plugins/asustor-hardware/leds.cfg "
+WANT_LCD="CONFIG=/boot/config/plugins/asustor-hardware/lcd.ini PIDFILE=/var/run/asustor-lcd.pid STATE=/var/local/emhttp/plugins/asustor-hardware/lcd.json "
 GOT_RC=$(vars "$RC" ""); GOT_LCD=$(vars "$BIN"/asustor-lcd "")
 check "rc: without ASUSTOR_SYSROOT every path is the server's own" "[ \"\$GOT_RC\" = \"\$WANT_RC\" ]"
 check "lcd: without ASUSTOR_SYSROOT every path is the server's own" "[ \"\$GOT_LCD\" = \"\$WANT_LCD\" ]"
@@ -436,9 +436,9 @@ check "rc: status without ASUSTOR_SYSROOT looks at /var/run" "grep -qE -- '(-f|c
 R9=$T/rc; mkroot "$R9"; mkdir -p "$R9"/usr/local/bin "$R9"/var/log "$R9"/dev "$R9"/sys/class/hwmon/hwmon0
 echo it8625 > "$R9"/sys/class/hwmon/hwmon0/name; echo 133 > "$R9"/sys/class/hwmon/hwmon0/pwm1; echo 1694 > "$R9"/sys/class/hwmon/hwmon0/fan1_input
 cp "$BIN"/asustor-* "$R9"/usr/local/bin/; chmod 755 "$R9"/usr/local/bin/asustor-*
-cp "$HERE"/src/usr/local/emhttp/plugins/asustor-control/kmods.manifest "$R9"/usr/local/emhttp/plugins/asustor-control/
+cp "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/kmods.manifest "$R9"/usr/local/emhttp/plugins/asustor-hardware/
 rcx() { ASUSTOR_SYSROOT=$R9 setsid -w bash "$RC" "$@" 2>&1; }   # own session, as when Unraid's plugin manager or the page runs it
-ALOG=$R9/var/local/emhttp/plugins/asustor-control/action.log
+ALOG=$R9/var/local/emhttp/plugins/asustor-hardware/action.log
 serial() {                     # $1 root: a pseudo terminal stands in for the LCD's serial port; what the daemon sends lands in $2
     python3 -I - "$1/dev/ttyS1" "$2" <<'EOF' &
 import os, select, signal, sys
@@ -459,19 +459,19 @@ msg = bytes([0xF0, 18, 0x27, int(sys.argv[2]), 0]) + text
 sys.exit(0 if msg + bytes([sum(msg) & 0xFF]) in open(sys.argv[1], 'rb').read() else 1)
 EOF
 }
-printf '[lcd]\nenabled = true\nport = /dev/ttyS1\ncycle_interval = 30\nscreens = array\n' > "$R9"/boot/config/plugins/asustor-control/lcd.ini
+printf '[lcd]\nenabled = true\nport = /dev/ttyS1\ncycle_interval = 30\nscreens = array\n' > "$R9"/boot/config/plugins/asustor-hardware/lcd.ini
 serial "$R9" "$T/lcd.bytes"
 ASUSTOR_SYSROOT=$R9 "$R9"/usr/local/bin/asustor-lcd 2>"$T/lcd.err" & LCDP=$!
-waitfor "[ -s $R9/var/local/emhttp/plugins/asustor-control/lcd.json ]"
-check "lcd: runs in the fake root (pid file and lcd.json there, array state from its var.ini)" "[ \"\$(cat $R9/var/run/asustor-lcd.pid)\" = $LCDP ] && grep -q '\"line2\": \"Started\"' $R9/var/local/emhttp/plugins/asustor-control/lcd.json"
+waitfor "[ -s $R9/var/local/emhttp/plugins/asustor-hardware/lcd.json ]"
+check "lcd: runs in the fake root (pid file and lcd.json there, array state from its var.ini)" "[ \"\$(cat $R9/var/run/asustor-lcd.pid)\" = $LCDP ] && grep -q '\"line2\": \"Started\"' $R9/var/local/emhttp/plugins/asustor-hardware/lcd.json"
 kill $LCDP; wait $LCDP; rc=$?
 check "lcd: both lines go to the serial port as 16-character frames" "frame $T/lcd.bytes 0 'Array Status:' && frame $T/lcd.bytes 1 'Started'"
 check "lcd: TERM says goodbye on the panel, removes the pid file, exit 0" "[ $rc -eq 0 ] && frame $T/lcd.bytes 1 'Shutting down...' && [ ! -e $R9/var/run/asustor-lcd.pid ]"
 # a text longer than the panel's 16 characters: the page's preview (lcd.json) holds what the panel shows, not more
-sed -i 's/^mdState=.*/mdState="ERROR:TOO_MANY_MISSING_DISKS"/' "$R9"/var/local/emhttp/var.ini; rm -f "$R9"/var/local/emhttp/plugins/asustor-control/lcd.json
+sed -i 's/^mdState=.*/mdState="ERROR:TOO_MANY_MISSING_DISKS"/' "$R9"/var/local/emhttp/var.ini; rm -f "$R9"/var/local/emhttp/plugins/asustor-hardware/lcd.json
 ASUSTOR_SYSROOT=$R9 "$R9"/usr/local/bin/asustor-lcd 2>>"$T/lcd.err" & LCDP=$!
-waitfor "[ -s $R9/var/local/emhttp/plugins/asustor-control/lcd.json ]"
-check "lcd: a state text of 28 characters is in lcd.json as the panel shows it (ERROR:TOO_MANY_M)" "frame $T/lcd.bytes 1 'ERROR:TOO_MANY_M' && grep -q '\"line2\": \"ERROR:TOO_MANY_M\"' $R9/var/local/emhttp/plugins/asustor-control/lcd.json"
+waitfor "[ -s $R9/var/local/emhttp/plugins/asustor-hardware/lcd.json ]"
+check "lcd: a state text of 28 characters is in lcd.json as the panel shows it (ERROR:TOO_MANY_M)" "frame $T/lcd.bytes 1 'ERROR:TOO_MANY_M' && grep -q '\"line2\": \"ERROR:TOO_MANY_M\"' $R9/var/local/emhttp/plugins/asustor-hardware/lcd.json"
 kill $LCDP; wait $LCDP; sed -i 's/^mdState=.*/mdState="STARTED"/' "$R9"/var/local/emhttp/var.ini
 kill $SERIAL_PID; wait $SERIAL_PID 2>/dev/null; rm -f "$R9"/dev/ttyS1
 out=$(rcx status)
@@ -500,17 +500,17 @@ out=$(rcx status)
 check "rc status: running daemons are reported with their own numbers" \
   "grep -qx \"lcd: running (PID \$(real lcd))\" <<<\"\$out\" && grep -qx \"hwmon: running (PID \$(real hwmon))\" <<<\"\$out\" && grep -qx \"leds: running (PID \$(real leds))\" <<<\"\$out\" && grep -qx 'buttons: stopped' <<<\"\$out\""
 if command -v php >/dev/null; then
-    PC=$T/plug; cp -r "$HERE"/src/usr/local/emhttp/plugins/asustor-control "$PC"; mkdir -p "$PC/kit"; cp "$HERE"/kit/runtime/drivemap/*.php "$PC/kit/"
+    PC=$T/plug; cp -r "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware "$PC"; mkdir -p "$PC/kit"; cp "$HERE"/kit/runtime/drivemap/*.php "$PC/kit/"
     running() { php -r 'require $argv[1]; exit(acs_daemon_running($argv[2], $argv[3]) ? 0 : 1);' "$PC/include/acs.php" "$1" "$2"; }
     echo $D1 > "$T/other.pid"; : > "$T/empty.pid"; echo 0 > "$T/zero.pid"
     check "page: the LED daemon's pid file -> running" "running \$(PF leds) $R9/usr/local/bin/asustor-leds"
     check "page: another process's number, an empty pid file, 0, no file -> not running" \
       "! running $T/other.pid $R9/usr/local/bin/asustor-leds && ! running $T/empty.pid $R9/usr/local/bin/asustor-leds && ! running $T/zero.pid $R9/usr/local/bin/asustor-leds && ! running $T/none.pid $R9/usr/local/bin/asustor-leds"
-    grep -q 'posix_kill' "$HERE"/src/usr/local/emhttp/plugins/asustor-control/include/ajax.php && bad "page: ajax.php still asks only whether the number is alive" || ok "page: every running answer of ajax.php goes through the daemon check"
+    grep -q 'posix_kill' "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/include/ajax.php && bad "page: ajax.php still asks only whether the number is alive" || ok "page: every running answer of ajax.php goes through the daemon check"
     screens() { php -r 'require $argv[1]; $r = acs_lcd_screens($argv[2]); echo $r === null ? "refused" : $r;' "$PC/include/acs.php" "$1"; }
     check "page: an empty LCD screen list is refused, a list is kept (stray characters and empty items dropped)" \
       "[ \"\$(screens '')\" = refused ] && [ \"\$(screens ' ,; ')\" = refused ] && [ \"\$(screens 'hostname,ip')\" = hostname,ip ] && [ \"\$(screens 'hostname,,ip;x')\" = hostname,ipx ]"
-    grep -qF "acs_lcd_screens((string)\$_POST['screens']) === null) { echo json_encode(['error'" "$HERE"/src/usr/local/emhttp/plugins/asustor-control/include/ajax.php && ok "page: saveLcdConfig answers an error for an empty screen list before it writes" || bad "page: saveLcdConfig does not refuse an empty screen list"
+    grep -qF "acs_lcd_screens((string)\$_POST['screens']) === null) { echo json_encode(['error'" "$HERE"/src/usr/local/emhttp/plugins/asustor-hardware/include/ajax.php && ok "page: saveLcdConfig answers an error for an empty screen list before it writes" || bad "page: saveLcdConfig does not refuse an empty screen list"
 fi
 # a thread id is a number from the same space: the buttons pid file names a thread of another process
 python3 -I -c 'import threading, time, sys
@@ -536,11 +536,11 @@ for v in '' abc 0 '12 34'; do
     check "rc: pid file holding '$v' -> stopped, nothing signalled" "grep -qx 'lcd: stopped' <<<\"\$out\" && ! grep -q 'Stopping' <<<\"\$out\" && grep -qx 'exit 0' <<<\"\$out\""
 done
 # a start that ends at once: no pid file stays; switched off is not a failed start, a missing port still is
-sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-control/lcd.ini; : > "$ALOG"
+sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-hardware/lcd.ini; : > "$ALOG"
 out=$(rcx start_lcd; echo "exit $?")
 check "lcd switched off in its settings: rc says not started, no error, no pid file" \
   "grep -q 'asustor-lcd not started: LCD disabled in config.' <<<\"\$out\" && ! grep -q ERROR <<<\"\$out\" && ! grep -q 'failed to start' $ALOG && grep -qx 'exit 0' <<<\"\$out\" && [ ! -e \$(PF lcd) ]"
-sed -i 's/^enabled = false/enabled = true/' "$R9"/boot/config/plugins/asustor-control/lcd.ini
+sed -i 's/^enabled = false/enabled = true/' "$R9"/boot/config/plugins/asustor-hardware/lcd.ini
 kill $SERIAL_PID; wait $SERIAL_PID 2>/dev/null; rm -f "$R9"/dev/ttyS1
 out=$(rcx start_lcd; echo "exit $?")
 check "lcd port missing: still reported as a failed start, and no pid file stays" "grep -q 'ERROR: asustor-lcd exited right after start' <<<\"\$out\" && grep -q 'failed to start: Serial port' $ALOG && [ ! -e \$(PF lcd) ]"
@@ -549,11 +549,11 @@ check "lcd started by hand with another process's number in its pid file: that p
 kill "${DEC[@]}" 2>/dev/null; wait "${DEC[@]}" 2>/dev/null
 
 # ---------------------------------------------------------------- rc start: when the add-on is loaded
-kcfg() { printf '%s\n' "$1" > "$R9"/boot/config/plugins/asustor-control/leds.cfg; }
+kcfg() { printf '%s\n' "$1" > "$R9"/boot/config/plugins/asustor-hardware/leds.cfg; }
 addon() { local m; mkdir -p "$R9"/sys/module/leds_gpio "$R9"/sys/module/gpio_keys_polled; for m in $1; do rm -rf "$R9"/sys/module/$m; done; kcfg "$2"; out=$(ASUSTOR_KVER=$KV rcx start); rcx stop >/dev/null; }   # $1 drivers not loaded, $2 the leds.cfg line
 asked() { grep -q 'would run: /sbin/modprobe gpio_keys_polled' <<<"$out"; }      # rc called asustor-kmods load
-mkdir -p "$R9"/boot/config/plugins/asustor-control/kmods; cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R9"/boot/config/plugins/asustor-control/kmods/
-sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-control/lcd.ini
+mkdir -p "$R9"/boot/config/plugins/asustor-hardware/kmods; cp "$HERE"/kmods/asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz "$R9"/boot/config/plugins/asustor-hardware/kmods/
+sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-hardware/lcd.ini
 addon gpio_keys_polled 'kmods=yes'
 check "rc start: add-on enabled, only leds_gpio loaded -> the add-on is loaded (the buttons need gpio_keys_polled)" asked
 addon leds_gpio 'kmods=yes'
@@ -562,7 +562,7 @@ addon '' 'kmods=yes'
 check "rc start: both drivers loaded -> nothing is loaded again" "! asked"
 addon 'leds_gpio gpio_keys_polled' 'kmods="yes"'
 check "rc start: kmods=\"yes\" (quotes written by hand) is enabled, as the driver check reads it" asked
-out=$(ASUSTOR_SYSROOT=$R9 ASUSTOR_KVER=$KV bash "$BIN"/asustor-drivercheck; cat "$R9"/var/local/emhttp/plugins/asustor-control/drivers.json)
+out=$(ASUSTOR_SYSROOT=$R9 ASUSTOR_KVER=$KV bash "$BIN"/asustor-drivercheck; cat "$R9"/var/local/emhttp/plugins/asustor-hardware/drivers.json)
 check "drivercheck reads the same line as enabled (add-on enabled but not loaded)" "grep -q 'add-on' <<<\"\$out\""
 addon 'leds_gpio gpio_keys_polled' $'kmods=yes\r'
 check "rc start: kmods=yes in a leds.cfg with Windows line ends is enabled, as it always was" asked
@@ -577,14 +577,14 @@ out=$(rcx start; echo "exit $?")
 check "rc start: all well -> 'Services started' in the Action Log, exit 0 (control)" "grep -q '\] Services started\$' $ALOG && grep -qx 'exit 0' <<<\"\$out\""
 out=$(rcx stop; echo "exit $?")
 check "rc stop: all well -> 'Services stopped', exit 0 (control)" "grep -q '\] Services stopped\$' $ALOG && grep -qx 'exit 0' <<<\"\$out\""
-sed -i 's/^enabled = false/enabled = true/' "$R9"/boot/config/plugins/asustor-control/lcd.ini; : > "$ALOG"      # the port is gone: the LCD daemon cannot start
+sed -i 's/^enabled = false/enabled = true/' "$R9"/boot/config/plugins/asustor-hardware/lcd.ini; : > "$ALOG"      # the port is gone: the LCD daemon cannot start
 out=$(rcx start; echo "exit $?")
 check "rc start: the LCD daemon does not start -> the log line names it, exit 1, the other daemons run" \
   "grep -q '\] Services started, except: asustor-lcd\$' $ALOG && ! grep -q '\] Services started\$' $ALOG && grep -qx 'exit 1' <<<\"\$out\" && [ -n \"\$(real hwmon)\" ] && [ -n \"\$(real leds)\" ]"
 : > "$ALOG"; out=$(rcx restart; echo "exit $?")
 check "rc restart: the same -> 'Services restarted, except: asustor-lcd', exit 1" "grep -q '\] Services restarted, except: asustor-lcd\$' $ALOG && ! grep -q '\] Services restarted\$' $ALOG && grep -qx 'exit 1' <<<\"\$out\""
 rcx stop >/dev/null
-sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-control/lcd.ini; rm -rf "$R9"/sys/module/gpio_keys_polled; kcfg 'kmods=yes'; : > "$ALOG"
+sed -i 's/^enabled = true/enabled = false/' "$R9"/boot/config/plugins/asustor-hardware/lcd.ini; rm -rf "$R9"/sys/module/gpio_keys_polled; kcfg 'kmods=yes'; : > "$ALOG"
 out=$(ASUSTOR_KVER=$KV ASUSTOR_RUN_FAIL='modprobe gpio_keys_polled' rcx start; echo "exit $?"); rcx stop >/dev/null
 check "rc start: the add-on does not load -> the log line names it, exit 1" "grep -q '\] Services started, except: kmods\$' $ALOG && grep -q 'kmods: Not loaded on kernel' $ALOG && grep -qx 'exit 1' <<<\"\$out\""
 

@@ -1,0 +1,5 @@
+# LED/button kernel-module add-on builds: <kernel release> <package in kmods/> <md5>
+# One line per Unraid kernel; asustor-kmods refuses on any kernel not listed here.
+url=https://raw.githubusercontent.com/luuvasara/unraid-asustor-hardware/main/kmods
+6.18.58-Unraid asustor-ledkeys-kmod-6.18.58_Unraid-x86_64-1.txz b9ad885bfb8f7f950cc82853d56793aa
+6.18.64-Unraid asustor-ledkeys-kmod-6.18.64_Unraid-x86_64-1.txz 23d63d89957fefc5d56de990ef2b4828

@@ -1,6 +1,15 @@
 # Changelog
 
-Copied by the build from the <CHANGES> block of asustor-control.plg; edit the .plg, not this file.
+Copied by the build from the <CHANGES> block of asustor-hardware.plg; edit the .plg, not this file.
+
+## 2026.12.18b
+- Asustor Control is now Asustor Hardware, from its own repository: https://github.com/luuvasara/unraid-asustor-hardware. What the plugin does is unchanged; the page is under Utilities, Asustor Hardware.
+- Installing it on a server with Asustor Control moves that plugin's settings over once (LCD, LEDs and buttons, button scripts, bay order, Main page labels, the cached LED/button add-on), stops its services and removes it with its own remove script, so only one set of daemons runs. The History chart and the Action Log go on where they were.
+- The behaviour log is now written to /mnt/user/appdata/asustor-hardware/hwlog. The log of Asustor Control in /mnt/user/appdata/asustor-control stays where it is and is no longer pruned; delete it when you no longer need it.
+- Notifications and reports name Asustor Hardware; a hardware report goes to the issues of the new repository.
+- Main page: the bay label's tooltip says what it is and where it comes from, ex. "Bay 2 of Asustor AS6706T" and "Shown by the Asustor Hardware plugin", plus a line while the bay order is not confirmed; it shows at every pointer position, also in Firefox. A screen reader is given the same text in place of the label.
+- Shared plugin kit updated (f4ff77f): two drives that Unraid lists under one id, and an NVMe drive that reports its id twice, each keep an identity of their own; a SMART report without health data shows as unknown, not healthy.
+- The daemons restart with the install; reload the plugin's page.
 
 ## 2026.12.18a
 - Sleep blink: a bay's green LED blinks slowly, 2 s on and 2 s off, while Unraid reports its disk spun down, so a sleeping disk can be told from an idle one at the front. On the first I/O it is steady again at the next check (within a second with the default settings) and blinks off per I/O as before. On by default; switch it off under LEDs and Buttons, Sleep blink. Other rhythms: sleep_blink_on_ms and sleep_blink_off_ms in leds.cfg, ex. 2800 and 200.

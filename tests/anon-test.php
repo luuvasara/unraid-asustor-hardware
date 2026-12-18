@@ -4,7 +4,7 @@
  * Unraid's state files: NVMe in sysfs device/serial; SATA (no such attribute) in VPD page 0x80 and udev's database.
  * The truth is the host's lsblk.json. Run: php tests/anon-test.php <server dir> */
 $K = $argv[1];
-require __DIR__ . '/../src/usr/local/emhttp/plugins/asustor-control/include/ac-anon.php';
+require __DIR__ . '/../src/usr/local/emhttp/plugins/asustor-hardware/include/ac-anon.php';
 require __DIR__ . '/../kit/render/hwfx/lib/hwfx.php';
 $fail = 0;
 $is = function (string $what, $got, $want) use (&$fail) {

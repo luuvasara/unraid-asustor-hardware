@@ -50,7 +50,7 @@ status = {
     "unraid_warn": 45, "unraid_crit": 55, "unraid_warnssd": 60,
     "lcd_running": True, "hwmon_running": True,
     "hwlog": {"last_flush_ts": now["ts"] - 40, "last_flush_file": "hwlog-2026-01-01.csv", "rows_buffered": 4,
-              "rows_written": 8640, "last_error": "", "logdir": "/mnt/user/appdata/asustor-control/hwlog",
+              "rows_written": 8640, "last_error": "", "logdir": "/mnt/user/appdata/asustor-hardware/hwlog",
               "files": 14, "bytes": 27262976},
     "drivers": {"state": "ok", "kernel": "6.18.58-Unraid", "missing": [], "not_installed": [], "optional_missing": [],
                 "message": "Asustor drivers loaded on kernel 6.18.58-Unraid."},
@@ -80,7 +80,7 @@ def stamp(i):
     return "[2026-01-01 04:%02d:%02d]" % (s // 60, s % 60)
 
 
-log = ["[2026-01-01 03:12:05] Services started",   # message texts as in rc.asustor-control / ajax.php
+log = ["[2026-01-01 03:12:05] Services started",   # message texts as in rc.asustor-hardware / ajax.php
        "[2026-01-01 03:20:41] Saved LCD config", "[2026-01-01 03:20:41] Restarted LCD daemon"]
 prev = hist[0]["pwm"]
 for i, r in enumerate(hist):
